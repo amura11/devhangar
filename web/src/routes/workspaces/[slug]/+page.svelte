@@ -4,10 +4,11 @@
 	import { api } from '$lib/api';
 	import { connectEvents, type EventConnection } from '$lib/events';
 	import ConfigTab from '$lib/components/ConfigTab.svelte';
+	import GitIndicator from '$lib/components/GitIndicator.svelte';
 	import ConnectPanel from '$lib/components/ConnectPanel.svelte';
 	import LogViewer from '$lib/components/LogViewer.svelte';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
-	import type { Operation, Workspace, WorkspaceAction, WorkspaceStatus } from '$lib/types';
+	import type { GitStatus, Operation, Workspace, WorkspaceAction, WorkspaceStatus } from '$lib/types';
 
 	const slug = $derived(page.params.slug ?? '');
 
@@ -16,6 +17,7 @@
 	let selectedOperationId = $state<string | null>(null);
 	let logLines = $state<string[]>([]);
 	let error = $state<string | null>(null);
+	let gitStatus = $state<GitStatus | null>(null);
 	let connection: EventConnection | null = null;
 	let tab = $state<'overview' | 'config'>('overview');
 
@@ -28,6 +30,16 @@
 	async function refresh() {
 		workspace = await api.getWorkspace(slug);
 		operations = await api.listOperations(workspace.id);
+		await loadGitStatus(false);
+	}
+
+	async function loadGitStatus(fetchRemote: boolean) {
+		try {
+			gitStatus = await api.getGitStatus(slug, fetchRemote);
+		} catch {
+			// Not cloned yet, or the remote cannot be reached right now.
+			gitStatus = null;
+		}
 	}
 
 	async function showOperationLog(operationId: string) {
@@ -139,6 +151,11 @@
 		<StatusBadge status={workspace.status} />
 	</div>
 
+	<div class="mb-4 flex items-center gap-2">
+		<GitIndicator status={gitStatus} />
+		<button class="btn btn-sm preset-tonal" onclick={() => loadGitStatus(true)}>Check remote</button>
+	</div>
+
 	{#if workspace.statusMessage}
 		<p class="mb-4 text-sm text-error-500">{workspace.statusMessage}</p>
 	{/if}
@@ -151,6 +168,8 @@
 		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('stop')}>Stop</button>
 		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('restart')}>Restart</button>
 		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('rebuild')}>Rebuild</button>
+		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('rebuild-no-cache')}>Rebuild (no cache)</button>
+		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('pull')}>Pull</button>
 		<button class="btn preset-tonal-error" disabled={isBusy} onclick={deleteWorkspace}>Delete</button>
 	</div>
 

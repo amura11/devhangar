@@ -9,6 +9,8 @@ public class DevHangarDb(DbContextOptions<DevHangarDb> options) : DbContext(opti
 
     public DbSet<Operation> Operations => Set<Operation>();
 
+    public DbSet<GitCredential> Credentials => Set<GitCredential>();
+
     public DbSet<Template> Templates => Set<Template>();
 
     public DbSet<Setting> Settings => Set<Setting>();
@@ -27,6 +29,11 @@ public class DevHangarDb(DbContextOptions<DevHangarDb> options) : DbContext(opti
             entity.HasIndex(operation => operation.WorkspaceId);
             entity.Property(operation => operation.Kind).HasConversion<string>();
             entity.Property(operation => operation.State).HasConversion<string>();
+        });
+
+        modelBuilder.Entity<GitCredential>(entity =>
+        {
+            entity.Property(credential => credential.Kind).HasConversion<string>();
         });
 
         modelBuilder.Entity<Template>(entity =>

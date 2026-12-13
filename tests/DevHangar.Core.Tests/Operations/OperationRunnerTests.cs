@@ -1,4 +1,6 @@
+using DevHangar.Core.Abstractions;
 using DevHangar.Core.Domain;
+using DevHangar.Core.Git;
 using DevHangar.Core.Operations;
 using DevHangar.Core.Tests.Fakes;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -12,6 +14,7 @@ public class OperationRunnerTests
     private readonly FakeOperationStore _operations = new();
     private readonly FakeWorkspaceFileSystem _fileSystem = new();
     private readonly FakeConfigStore _configStore = new();
+    private readonly FakeCredentialStore _credentials = new();
     private readonly FakeGitClient _git = new();
     private readonly FakeDevcontainerCli _devcontainer = new();
     private readonly FakeContainerEngine _containers = new();
@@ -26,6 +29,7 @@ public class OperationRunnerTests
             _fileSystem,
             _configStore,
             _git,
+            new GitAuthProvider(_credentials, new ReversingSecretProtector()),
             _devcontainer,
             _containers,
             _events,
@@ -163,6 +167,46 @@ public class OperationRunnerTests
 
         Assert.DoesNotContain("workspaces/demo", _configStore.Files.Keys);
         Assert.Contains("workspace(demo): delete", _configStore.Commits);
+    }
+
+    [Fact]
+    public async Task Run_Rebuild_WithNoCache_PassesBuildWithoutCacheToTheCli()
+    {
+        var operation = AddWorkspaceWithOperation(OperationKind.Rebuild, out _);
+        operation.NoCache = true;
+
+        await _runner.RunAsync(operation.Id, CancellationToken.None);
+
+        Assert.True(_devcontainer.UpRequests.Single().BuildWithoutCache);
+    }
+
+    [Fact]
+    public async Task Run_Pull_FastForwardsUsingTheWorkspaceToken()
+    {
+        _fileSystem.Cloned = true;
+        var credential = new GitCredential { Kind = CredentialKind.Token, Username = "bot", EncryptedSecret = new ReversingSecretProtector().Protect("tok") };
+        _credentials.Items.Add(credential);
+        var operation = AddWorkspaceWithOperation(OperationKind.Pull, out var workspace);
+        workspace.CredentialId = credential.Id;
+        workspace.Status = WorkspaceStatus.Running;
+
+        await _runner.RunAsync(operation.Id, CancellationToken.None);
+
+        Assert.Equal(1, _git.Pulls);
+        Assert.Equal(new GitAuth("bot", "tok"), _git.AuthUsed.Single());
+        Assert.Equal(WorkspaceStatus.Running, workspace.Status);
+    }
+
+    [Fact]
+    public async Task Run_Pull_WhenRepoIsNotCloned_FailsWithoutChangingWorkspaceStatus()
+    {
+        var operation = AddWorkspaceWithOperation(OperationKind.Pull, out var workspace);
+        workspace.Status = WorkspaceStatus.Stopped;
+
+        await _runner.RunAsync(operation.Id, CancellationToken.None);
+
+        Assert.Equal(OperationState.Failed, operation.State);
+        Assert.Equal(WorkspaceStatus.Stopped, workspace.Status);
     }
 
     private Operation AddWorkspaceWithOperation(OperationKind kind, out Workspace workspace)

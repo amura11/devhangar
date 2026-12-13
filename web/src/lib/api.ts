@@ -1,5 +1,10 @@
 import type {
 	AppSettings,
+	CreateCredentialRequest,
+	Credential,
+	GitStatus,
+	HostKeyCheck,
+	SystemCheck,
 	ConfigCommit,
 	ConfigVersion,
 	ConnectInfo,
@@ -71,8 +76,32 @@ export const api = {
 			body: JSON.stringify(body)
 		}),
 
-	runAction: (slug: string, action: WorkspaceAction) =>
-		request<{ operationId: string }>(`/api/workspaces/${slug}/${action}`, { method: 'POST' }),
+	runAction: (slug: string, action: WorkspaceAction) => {
+		const path = action === 'rebuild-no-cache' ? 'rebuild?noCache=true' : action;
+
+		return request<{ operationId: string }>(`/api/workspaces/${slug}/${path}`, { method: 'POST' });
+	},
+
+	getGitStatus: (slug: string, refresh = false) =>
+		request<GitStatus>(`/api/workspaces/${slug}/git?refresh=${refresh}`),
+
+	listCredentials: () => request<Credential[]>('/api/credentials'),
+
+	createCredential: (body: CreateCredentialRequest) =>
+		request<Credential>('/api/credentials', { method: 'POST', body: JSON.stringify(body) }),
+
+	deleteCredential: (id: string) => request<void>(`/api/credentials/${id}`, { method: 'DELETE' }),
+
+	checkHostKey: (repoUrl: string) =>
+		request<HostKeyCheck>('/api/host-keys/check', { method: 'POST', body: JSON.stringify({ repoUrl }) }),
+
+	trustHostKey: (repoUrl: string, fingerprints: string[]) =>
+		request<void>('/api/host-keys/trust', {
+			method: 'POST',
+			body: JSON.stringify({ repoUrl, fingerprints })
+		}),
+
+	runSystemChecks: () => request<SystemCheck[]>('/api/system/checks'),
 
 	deleteWorkspace: (slug: string, keepFiles: boolean) =>
 		request<{ operationId: string }>(`/api/workspaces/${slug}?keepFiles=${keepFiles}`, {

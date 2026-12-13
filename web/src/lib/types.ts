@@ -19,6 +19,7 @@ export interface Workspace {
 	repoUrl: string;
 	branch: string | null;
 	status: WorkspaceStatus;
+	credentialId: string | null;
 	configSource: ConfigSource;
 	materializeDetached: boolean;
 	templateId: string | null;
@@ -65,9 +66,10 @@ export interface CreateWorkspaceRequest {
 	branch?: string;
 	name?: string;
 	templateId?: string;
+	credentialId?: string;
 }
 
-export type WorkspaceAction = 'start' | 'stop' | 'restart' | 'rebuild';
+export type WorkspaceAction = 'start' | 'stop' | 'restart' | 'rebuild' | 'rebuild-no-cache' | 'pull';
 
 export interface WorkspaceConfig {
 	source: ConfigSource;
@@ -112,4 +114,50 @@ export interface ConfigVersion {
 	sha: string;
 	content: string;
 	diff: string;
+}
+
+export interface GitStatus {
+	branch: string | null;
+	isDirty: boolean;
+	ahead: number;
+	behind: number;
+	hasUpstream: boolean;
+}
+
+export interface Credential {
+	id: string;
+	label: string;
+	kind: string;
+	host: string;
+	username: string | null;
+	createdAt: string;
+}
+
+export interface CreateCredentialRequest {
+	label: string;
+	host: string;
+	username?: string;
+	token: string;
+}
+
+export interface HostKey {
+	keyType: string;
+	fingerprint: string;
+	line: string;
+}
+
+export interface HostKeyCheck {
+	host: string | null;
+	port: number;
+	usesSsh: boolean;
+	isTrusted: boolean;
+	keys: HostKey[];
+}
+
+export type CheckStatus = 'Pass' | 'Warn' | 'Fail';
+
+export interface SystemCheck {
+	name: string;
+	status: CheckStatus;
+	detail: string;
 }

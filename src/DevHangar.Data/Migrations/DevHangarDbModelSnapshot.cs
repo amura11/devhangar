@@ -17,6 +17,39 @@ namespace DevHangar.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("DevHangar.Core.Domain.GitCredential", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EncryptedSecret")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Host")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Username")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Credentials");
+                });
+
             modelBuilder.Entity("DevHangar.Core.Domain.Operation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -36,6 +69,9 @@ namespace DevHangar.Data.Migrations
                     b.Property<string>("LogPath")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("NoCache")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("QueuedAt")
                         .IsRequired()
@@ -134,6 +170,9 @@ namespace DevHangar.Data.Migrations
 
                     b.Property<string>("CreatedAt")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("CredentialId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("DisplayName")

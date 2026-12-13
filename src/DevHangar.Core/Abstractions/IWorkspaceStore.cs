@@ -12,6 +12,8 @@ public interface IWorkspaceStore
 
     Task<bool> SlugExistsAsync(string slug, CancellationToken cancellationToken);
 
+    Task<bool> AnyUsingCredentialAsync(Guid credentialId, CancellationToken cancellationToken);
+
     void Add(Workspace workspace);
 
     void Remove(Workspace workspace);

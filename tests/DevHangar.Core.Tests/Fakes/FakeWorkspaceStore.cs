@@ -30,6 +30,11 @@ public sealed class FakeWorkspaceStore : IWorkspaceStore
         return Task.FromResult(Items.Any(workspace => workspace.Slug == slug));
     }
 
+    public Task<bool> AnyUsingCredentialAsync(Guid credentialId, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(Items.Any(workspace => workspace.CredentialId == credentialId));
+    }
+
     public void Add(Workspace workspace)
     {
         Items.Add(workspace);

@@ -15,6 +15,7 @@ public static class WorkspaceDtoExtensions
             workspace.RepoUrl,
             workspace.Branch,
             workspace.Status,
+            workspace.CredentialId,
             workspace.ConfigSource,
             workspace.MaterializeDetached,
             workspace.TemplateId,

@@ -10,6 +10,7 @@ public class WorkspaceServiceTests
     private readonly FakeWorkspaceStore _workspaces = new();
     private readonly FakeTemplateStore _templates = new();
     private readonly FakeConfigStore _configStore = new();
+    private readonly FakeHostKeyService _hostKeys = new();
     private readonly FakeOperationStore _operations = new();
     private readonly FakeOperationScheduler _scheduler = new();
     private readonly WorkspaceService _service;
@@ -19,6 +20,8 @@ public class WorkspaceServiceTests
         _service = new WorkspaceService(
             _workspaces,
             _templates,
+            new FakeCredentialStore(),
+            _hostKeys,
             _configStore,
             new FakeDevcontainerCli(),
             _operations,
@@ -100,6 +103,39 @@ public class WorkspaceServiceTests
         Assert.Equal(ConfigSource.Detached, created.Workspace.ConfigSource);
         Assert.Equal(template.Id, created.Workspace.TemplateId);
         Assert.Contains("workspaces/o-r", _configStore.Files.Keys);
+    }
+
+    [Fact]
+    public async Task Create_WhenSshHostIsNotTrusted_ThrowsInvalid()
+    {
+        _hostKeys.UsesSsh = true;
+        _hostKeys.Trusted = false;
+        var command = new CreateWorkspaceCommand("git@example.com:o/r.git", null, null);
+
+        var exception = await Assert.ThrowsAsync<DevHangarException>(() => _service.CreateAsync(command, CancellationToken.None));
+
+        Assert.Equal(DevHangarErrorKind.Invalid, exception.Kind);
+    }
+
+    [Fact]
+    public async Task Create_WithUnknownCredential_ThrowsNotFound()
+    {
+        var command = new CreateWorkspaceCommand("https://example.com/o/r", null, null, null, Guid.NewGuid());
+
+        var exception = await Assert.ThrowsAsync<DevHangarException>(() => _service.CreateAsync(command, CancellationToken.None));
+
+        Assert.Equal(DevHangarErrorKind.NotFound, exception.Kind);
+    }
+
+    [Fact]
+    public async Task QueueAction_ForRebuildNoCache_MarksTheOperationNoCache()
+    {
+        var created = await _service.CreateAsync(new CreateWorkspaceCommand("https://example.com/o/r", null, null), CancellationToken.None);
+
+        var operation = await _service.QueueActionAsync(created.Workspace.Slug, WorkspaceAction.RebuildNoCache, CancellationToken.None);
+
+        Assert.Equal(OperationKind.Rebuild, operation.Kind);
+        Assert.True(operation.NoCache);
     }
 
     [Fact]

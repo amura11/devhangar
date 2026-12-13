@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Runtime.CompilerServices;
 using DevHangar.Core.Abstractions;
 
 namespace DevHangar.Core.Tests.Fakes;
@@ -37,6 +38,27 @@ public sealed class FakeContainerEngine : IContainerEngine
         Removed.Add(containerId);
 
         return Task.CompletedTask;
+    }
+
+    public Collection<ManagedContainer> Managed { get; } = [];
+
+    public string ProbeResult { get; set; } = "";
+
+    public Task<IReadOnlyList<ManagedContainer>> ListManagedContainersAsync(CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IReadOnlyList<ManagedContainer>>(Managed.ToList());
+    }
+
+    public async IAsyncEnumerable<ContainerEvent> WatchAsync([EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await Task.CompletedTask;
+
+        yield break;
+    }
+
+    public Task<string> ReadFileThroughBindMountAsync(string hostDirectory, string fileName, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(ProbeResult);
     }
 
     public Task<string> GetVersionAsync(CancellationToken cancellationToken)

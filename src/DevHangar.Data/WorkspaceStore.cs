@@ -36,6 +36,11 @@ public sealed class WorkspaceStore(DevHangarDb db) : IWorkspaceStore
         return db.Workspaces.AnyAsync(workspace => workspace.Slug == slug, cancellationToken);
     }
 
+    public Task<bool> AnyUsingCredentialAsync(Guid credentialId, CancellationToken cancellationToken)
+    {
+        return db.Workspaces.AnyAsync(workspace => workspace.CredentialId == credentialId, cancellationToken);
+    }
+
     public void Add(Workspace workspace)
     {
         db.Workspaces.Add(workspace);

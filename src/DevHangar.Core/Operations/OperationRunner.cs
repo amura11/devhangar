@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using DevHangar.Core.Abstractions;
 using DevHangar.Core.Domain;
+using DevHangar.Core.Git;
 using Microsoft.Extensions.Logging;
 
 namespace DevHangar.Core.Operations;
@@ -14,6 +15,7 @@ public sealed class OperationRunner(
     IWorkspaceFileSystem fileSystem,
     IConfigStore configStore,
     IGitClient git,
+    IGitAuthProvider gitAuth,
     IDevcontainerCli devcontainer,
     IContainerEngine containers,
     IOperationEvents events,
@@ -86,8 +88,9 @@ public sealed class OperationRunner(
         return operation.Kind switch
         {
             OperationKind.Create => CreateAsync(workspace, log, cancellationToken),
-            OperationKind.Start => BringUpAsync(workspace, log, removeExisting: false, cancellationToken),
-            OperationKind.Rebuild => BringUpAsync(workspace, log, removeExisting: true, cancellationToken),
+            OperationKind.Start => BringUpAsync(workspace, log, removeExisting: false, noCache: false, cancellationToken),
+            OperationKind.Rebuild => BringUpAsync(workspace, log, removeExisting: true, operation.NoCache, cancellationToken),
+            OperationKind.Pull => PullAsync(workspace, log, cancellationToken),
             OperationKind.Stop => StopAsync(workspace, log, cancellationToken),
             OperationKind.Delete => DeleteAsync(workspace, operation, log, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(operation), operation.Kind, null),
@@ -128,7 +131,7 @@ public sealed class OperationRunner(
             return;
         }
 
-        await BringUpAsync(workspace, log, removeExisting: false, cancellationToken);
+        await BringUpAsync(workspace, log, removeExisting: false, noCache: false, cancellationToken);
     }
 
     private async Task CloneAsync(Workspace workspace, ILogSink log, CancellationToken cancellationToken)
@@ -139,10 +142,12 @@ public sealed class OperationRunner(
         fileSystem.PrepareForClone(workspace.Slug);
         var repoDirectory = fileSystem.GetRepoDirectory(workspace.Slug);
 
-        await git.CloneAsync(workspace.RepoUrl, workspace.Branch, repoDirectory, log, cancellationToken);
+        var auth = await gitAuth.GetAuthAsync(workspace, cancellationToken);
+
+        await git.CloneAsync(workspace.RepoUrl, workspace.Branch, repoDirectory, auth, log, cancellationToken);
     }
 
-    private async Task BringUpAsync(Workspace workspace, ILogSink log, bool removeExisting, CancellationToken cancellationToken)
+    private async Task BringUpAsync(Workspace workspace, ILogSink log, bool removeExisting, bool noCache, CancellationToken cancellationToken)
     {
         await SetStatusAsync(workspace, WorkspaceStatus.Building, null);
 
@@ -155,7 +160,7 @@ public sealed class OperationRunner(
             workspace.Id,
             fileSystem.GetRepoDirectory(workspace.Slug),
             removeExisting,
-            BuildWithoutCache: false,
+            BuildWithoutCache: noCache,
             configPath);
 
         var result = await devcontainer.UpAsync(request, log, cancellationToken);
@@ -193,6 +198,21 @@ public sealed class OperationRunner(
         }
 
         return Path.Combine(directory, ConfigPaths.FileName);
+    }
+
+    private async Task PullAsync(Workspace workspace, ILogSink log, CancellationToken cancellationToken)
+    {
+        if (!fileSystem.IsCloned(workspace.Slug))
+        {
+            throw new DevHangarException("The repository has not been cloned yet.");
+        }
+
+        WriteLine(log, LogChannel.Stdout, "→ Pulling (fast-forward only)");
+
+        var auth = await gitAuth.GetAuthAsync(workspace, cancellationToken);
+        var repoDirectory = fileSystem.GetRepoDirectory(workspace.Slug);
+
+        await git.PullFastForwardAsync(repoDirectory, auth, log, cancellationToken);
     }
 
     private async Task StopAsync(Workspace workspace, ILogSink log, CancellationToken cancellationToken)
@@ -253,7 +273,7 @@ public sealed class OperationRunner(
 
     private async Task MarkErrorUnlessDeletingAsync(Operation operation, Workspace workspace, string message)
     {
-        if (operation.Kind == OperationKind.Delete)
+        if (operation.Kind is OperationKind.Delete or OperationKind.Pull)
         {
             return;
         }

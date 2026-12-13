@@ -1,21 +1,34 @@
 <script lang="ts">
 	import { api } from '$lib/api';
 	import { connectEvents, type EventConnection } from '$lib/events';
+	import GitIndicator from '$lib/components/GitIndicator.svelte';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
-	import type { Workspace, WorkspaceStatus } from '$lib/types';
+	import type { GitStatus, Workspace, WorkspaceStatus } from '$lib/types';
 
 	let workspaces = $state<Workspace[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
+	let gitStatuses = $state<Record<string, GitStatus>>({});
 
 	async function load() {
 		try {
 			workspaces = await api.listWorkspaces();
 			error = null;
+			loadGitStatuses();
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Could not load workspaces';
 		} finally {
 			loading = false;
+		}
+	}
+
+	async function loadGitStatuses() {
+		for (const workspace of workspaces) {
+			try {
+				gitStatuses[workspace.id] = await api.getGitStatus(workspace.slug);
+			} catch {
+				// Not cloned yet.
+			}
 		}
 	}
 
@@ -74,6 +87,7 @@
 						<StatusBadge status={workspace.status} />
 					</div>
 					<p class="truncate text-sm opacity-70">{workspace.repoUrl}</p>
+					<GitIndicator status={gitStatuses[workspace.id] ?? null} />
 					{#if workspace.configSource === 'Detached' && workspace.repoHasConfig}
 						<span class="badge preset-filled-warning-500">Repo now has its own config</span>
 					{/if}

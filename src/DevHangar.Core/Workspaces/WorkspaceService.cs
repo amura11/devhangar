@@ -1,11 +1,14 @@
 using DevHangar.Core.Abstractions;
 using DevHangar.Core.Domain;
+using DevHangar.Core.Git;
 
 namespace DevHangar.Core.Workspaces;
 
 public sealed class WorkspaceService(
     IWorkspaceStore workspaces,
     ITemplateStore templates,
+    ICredentialStore credentials,
+    IHostKeyService hostKeys,
     IConfigStore configStore,
     IDevcontainerCli devcontainer,
     IOperationStore operations,
@@ -32,6 +35,9 @@ public sealed class WorkspaceService(
     {
         var repoUrl = ValidateRepoUrl(command.RepoUrl);
         var branch = ValidateBranch(command.Branch);
+        await EnsureCredentialExistsAsync(command.CredentialId, cancellationToken);
+        await EnsureHostIsTrustedAsync(repoUrl, cancellationToken);
+
         var slug = await ChooseSlugAsync(command, repoUrl, cancellationToken);
         var displayName = string.IsNullOrWhiteSpace(command.Name) ? slug : command.Name.Trim();
 
@@ -41,6 +47,7 @@ public sealed class WorkspaceService(
             DisplayName = displayName,
             RepoUrl = repoUrl,
             Branch = branch,
+            CredentialId = command.CredentialId,
             CreatedAt = timeProvider.GetUtcNow(),
         };
 
@@ -68,6 +75,11 @@ public sealed class WorkspaceService(
 
         var kinds = KindsFor(action);
         var queued = kinds.Select(kind => CreateOperation(workspace, kind)).ToList();
+
+        if (action == WorkspaceAction.RebuildNoCache)
+        {
+            queued[0].NoCache = true;
+        }
 
         foreach (var operation in queued)
         {
@@ -104,6 +116,31 @@ public sealed class WorkspaceService(
         var sshHostAlias = await settings.GetAsync(Setting.SshHostAliasKey, cancellationToken);
 
         return ConnectInfoBuilder.Build(workspace, sshHostAlias);
+    }
+
+    private async Task EnsureCredentialExistsAsync(Guid? credentialId, CancellationToken cancellationToken)
+    {
+        if (credentialId is null)
+        {
+            return;
+        }
+
+        var credential = await credentials.FindAsync(credentialId.Value, cancellationToken);
+
+        if (credential is null)
+        {
+            throw DevHangarException.NotFound("Credential not found.");
+        }
+    }
+
+    private async Task EnsureHostIsTrustedAsync(string repoUrl, CancellationToken cancellationToken)
+    {
+        var check = await hostKeys.CheckAsync(repoUrl, cancellationToken);
+
+        if (check.UsesSsh && !check.IsTrusted)
+        {
+            throw DevHangarException.Invalid($"The SSH host key of {check.Host} has not been confirmed yet.");
+        }
     }
 
     private WorkspaceView ToView(Workspace workspace)
@@ -144,6 +181,8 @@ public sealed class WorkspaceService(
             WorkspaceAction.Stop => [OperationKind.Stop],
             WorkspaceAction.Restart => [OperationKind.Stop, OperationKind.Start],
             WorkspaceAction.Rebuild => [OperationKind.Rebuild],
+            WorkspaceAction.RebuildNoCache => [OperationKind.Rebuild],
+            WorkspaceAction.Pull => [OperationKind.Pull],
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
         };
     }

@@ -17,7 +17,9 @@ public static class WorkspaceEndpoints
         group.MapPost("/{idOrSlug}/start", (string idOrSlug, IWorkspaceService service, CancellationToken ct) => QueueAsync(idOrSlug, WorkspaceAction.Start, service, ct));
         group.MapPost("/{idOrSlug}/stop", (string idOrSlug, IWorkspaceService service, CancellationToken ct) => QueueAsync(idOrSlug, WorkspaceAction.Stop, service, ct));
         group.MapPost("/{idOrSlug}/restart", (string idOrSlug, IWorkspaceService service, CancellationToken ct) => QueueAsync(idOrSlug, WorkspaceAction.Restart, service, ct));
-        group.MapPost("/{idOrSlug}/rebuild", (string idOrSlug, IWorkspaceService service, CancellationToken ct) => QueueAsync(idOrSlug, WorkspaceAction.Rebuild, service, ct));
+        group.MapPost("/{idOrSlug}/rebuild", RebuildAsync);
+        group.MapPost("/{idOrSlug}/pull", (string idOrSlug, IWorkspaceService service, CancellationToken ct) => QueueAsync(idOrSlug, WorkspaceAction.Pull, service, ct));
+        group.MapGet("/{idOrSlug}/git", GetGitStatusAsync);
     }
 
     private static async Task<IResult> ListAsync(IWorkspaceService service, CancellationToken cancellationToken)
@@ -40,7 +42,7 @@ public static class WorkspaceEndpoints
         IWorkspaceService service,
         CancellationToken cancellationToken)
     {
-        var command = new CreateWorkspaceCommand(request.RepoUrl, request.Branch, request.Name, request.TemplateId);
+        var command = new CreateWorkspaceCommand(request.RepoUrl, request.Branch, request.Name, request.TemplateId, request.CredentialId);
         var created = await service.CreateAsync(command, cancellationToken);
 
         var view = new WorkspaceView(created.Workspace, RepoHasConfig: false);
@@ -58,6 +60,28 @@ public static class WorkspaceEndpoints
         var operation = await service.QueueActionAsync(idOrSlug, action, cancellationToken);
 
         return Results.Accepted(value: new OperationAcceptedResponse(operation.Id));
+    }
+
+    private static Task<IResult> RebuildAsync(
+        string idOrSlug,
+        bool? noCache,
+        IWorkspaceService service,
+        CancellationToken cancellationToken)
+    {
+        var action = noCache == true ? WorkspaceAction.RebuildNoCache : WorkspaceAction.Rebuild;
+
+        return QueueAsync(idOrSlug, action, service, cancellationToken);
+    }
+
+    private static async Task<IResult> GetGitStatusAsync(
+        string idOrSlug,
+        bool? refresh,
+        IWorkspaceGitService service,
+        CancellationToken cancellationToken)
+    {
+        var status = await service.GetStatusAsync(idOrSlug, refresh == true, cancellationToken);
+
+        return Results.Ok(status);
     }
 
     private static async Task<IResult> DeleteAsync(

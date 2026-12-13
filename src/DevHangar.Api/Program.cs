@@ -34,6 +34,8 @@ app.MapWorkspaceConfigEndpoints();
 app.MapTemplateEndpoints();
 app.MapOperationEndpoints();
 app.MapSettingsEndpoints();
+app.MapCredentialEndpoints();
+app.MapHostKeyEndpoints();
 app.MapHub<EventsHub>("/hubs/events");
 
 // The built SvelteKit app (web/build) is copied into wwwroot for production images.

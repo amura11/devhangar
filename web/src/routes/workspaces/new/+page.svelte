@@ -1,38 +1,74 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import type { Template } from '$lib/types';
+	import type { Credential, HostKeyCheck, Template } from '$lib/types';
 
 	let repoUrl = $state('');
 	let branch = $state('');
 	let name = $state('');
 	let templateId = $state('');
 	let templates = $state<Template[]>([]);
+	let credentialId = $state('');
+	let credentials = $state<Credential[]>([]);
+	let pendingHostKey = $state<HostKeyCheck | null>(null);
 	let submitting = $state(false);
 	let error = $state<string | null>(null);
 
 	$effect(() => {
 		api.listTemplates().then((list) => (templates = list)).catch(() => {});
+		api.listCredentials().then((list) => (credentials = list)).catch(() => {});
 	});
 
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
-		submitting = true;
 		error = null;
+		submitting = true;
 
 		try {
-			const created = await api.createWorkspace({
-				repoUrl,
-				branch: branch || undefined,
-				name: name || undefined,
-				templateId: templateId || undefined
-			});
+			const hostKey = await api.checkHostKey(repoUrl);
 
-			await goto(`/workspaces/${created.workspace.slug}?operation=${created.operationId}`);
+			if (hostKey.usesSsh && !hostKey.isTrusted) {
+				pendingHostKey = hostKey;
+				submitting = false;
+				return;
+			}
+
+			await create();
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Could not create the workspace';
 			submitting = false;
 		}
+	}
+
+	async function trustAndCreate() {
+		if (!pendingHostKey) {
+			return;
+		}
+
+		submitting = true;
+		error = null;
+
+		try {
+			const fingerprints = pendingHostKey.keys.map((key) => key.fingerprint);
+			await api.trustHostKey(repoUrl, fingerprints);
+			pendingHostKey = null;
+			await create();
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Could not trust the host';
+			submitting = false;
+		}
+	}
+
+	async function create() {
+		const created = await api.createWorkspace({
+			repoUrl,
+			branch: branch || undefined,
+			name: name || undefined,
+			templateId: templateId || undefined,
+			credentialId: credentialId || undefined
+		});
+
+		await goto(`/workspaces/${created.workspace.slug}?operation=${created.operationId}`);
 	}
 </script>
 
@@ -71,6 +107,36 @@
 			Picking a Template stores the config outside the repo, so the clone stays untouched.
 		</span>
 	</label>
+
+	<label class="label">
+		<span class="label-text">Git credential (for HTTPS repos)</span>
+		<select class="select" bind:value={credentialId}>
+			<option value="">None (SSH agent or public repo)</option>
+			{#each credentials as credential (credential.id)}
+				<option value={credential.id}>{credential.label} ({credential.host})</option>
+			{/each}
+		</select>
+	</label>
+
+	{#if pendingHostKey}
+		<div class="card preset-tonal-warning space-y-2 p-4">
+			<p class="text-sm">
+				DevHangar has not connected to <strong>{pendingHostKey.host}</strong> before. Compare these fingerprints with
+				the ones the host publishes, then trust it.
+			</p>
+			<ul class="space-y-1 font-mono text-xs break-all">
+				{#each pendingHostKey.keys as key (key.fingerprint)}
+					<li>{key.keyType}: {key.fingerprint}</li>
+				{/each}
+			</ul>
+			<div class="flex gap-2">
+				<button class="btn btn-sm preset-filled-warning-500" type="button" onclick={trustAndCreate}>
+					Trust and create
+				</button>
+				<button class="btn btn-sm preset-tonal" type="button" onclick={() => (pendingHostKey = null)}>Cancel</button>
+			</div>
+		</div>
+	{/if}
 
 	{#if error}
 		<p class="text-sm text-error-500">{error}</p>

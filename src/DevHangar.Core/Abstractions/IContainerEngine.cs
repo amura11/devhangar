@@ -17,4 +17,17 @@ public interface IContainerEngine
     Task RemoveAsync(string containerId, CancellationToken cancellationToken);
 
     Task<string> GetVersionAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ManagedContainer>> ListManagedContainersAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Streams start, die and destroy events of DevHangar's containers. Ends when the daemon connection drops.
+    /// </summary>
+    IAsyncEnumerable<ContainerEvent> WatchAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Runs a throwaway container that bind-mounts a host directory and returns the text of one file in it,
+    /// to prove the same-path rule holds (design §5.2).
+    /// </summary>
+    Task<string> ReadFileThroughBindMountAsync(string hostDirectory, string fileName, CancellationToken cancellationToken);
 }

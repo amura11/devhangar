@@ -1,6 +1,6 @@
 namespace DevHangar.Core.Domain;
 
-public enum OperationKind { Create, Start, Stop, Rebuild, Delete }
+public enum OperationKind { Create, Start, Stop, Rebuild, Pull, Delete }
 
 public enum OperationState { Queued, Running, Succeeded, Failed, Cancelled }
 
@@ -18,4 +18,7 @@ public class Operation
 
     /// <summary>Operation-specific input, e.g. keepFiles for Delete.</summary>
     public bool KeepFiles { get; set; }
+
+    /// <summary>Rebuild without the Docker build cache.</summary>
+    public bool NoCache { get; set; }
 }

@@ -11,6 +11,9 @@ public class Workspace
     public string DisplayName { get; set; } = "";
     public string RepoUrl { get; set; } = "";
     public string? Branch { get; set; }
+    /// <summary>The stored credential used for HTTPS clones and pulls. Null means the SSH agent or no auth.</summary>
+    public Guid? CredentialId { get; set; }
+
     public ConfigSource ConfigSource { get; set; } = ConfigSource.Repo;
 
     /// <summary>Copy the Detached Config into the repo (git-excluded) so VS Code can rebuild it directly (design §6.2).</summary>

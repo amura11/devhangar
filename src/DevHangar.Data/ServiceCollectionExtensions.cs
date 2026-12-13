@@ -12,6 +12,7 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<IWorkspaceStore, WorkspaceStore>();
         services.AddScoped<IOperationStore, OperationStore>();
+        services.AddScoped<ICredentialStore, CredentialStore>();
         services.AddScoped<ITemplateStore, TemplateStore>();
         services.AddScoped<ISettingsStore, SettingsStore>();
 

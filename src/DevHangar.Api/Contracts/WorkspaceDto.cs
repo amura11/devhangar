@@ -9,6 +9,7 @@ public record WorkspaceDto(
     string RepoUrl,
     string? Branch,
     WorkspaceStatus Status,
+    Guid? CredentialId,
     ConfigSource ConfigSource,
     bool MaterializeDetached,
     Guid? TemplateId,

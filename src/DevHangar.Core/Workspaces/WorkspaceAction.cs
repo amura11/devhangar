@@ -6,4 +6,6 @@ public enum WorkspaceAction
     Stop,
     Restart,
     Rebuild,
+    RebuildNoCache,
+    Pull,
 }

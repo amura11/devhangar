@@ -40,6 +40,7 @@ app.MapHostKeyEndpoints();
 app.MapCatalogEndpoints();
 app.MapDiskEndpoints();
 app.MapUpdateEndpoints();
+app.MapEnvironmentEndpoints();
 app.MapHub<EventsHub>("/hubs/events");
 app.MapHub<TerminalHub>("/hubs/terminal");
 

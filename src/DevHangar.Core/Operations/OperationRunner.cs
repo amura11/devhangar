@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using DevHangar.Core.Abstractions;
 using DevHangar.Core.Domain;
+using DevHangar.Core.EnvVars;
 using DevHangar.Core.Git;
 using DevHangar.Core.Workspaces;
 using Microsoft.Extensions.Logging;
@@ -18,6 +19,8 @@ public sealed class OperationRunner(
     IGitClient git,
     IGitAuthProvider gitAuth,
     IGitIdentityApplier identityApplier,
+    IEnvironmentResolver environmentResolver,
+    IEnvironmentApplier environmentApplier,
     IDevcontainerCli devcontainer,
     IContainerEngine containers,
     IOperationEvents events,
@@ -158,12 +161,15 @@ public sealed class OperationRunner(
 
         var configPath = PrepareConfig(workspace, log);
 
+        var environment = await environmentResolver.ResolveAsync(workspace.Id, cancellationToken);
+
         var request = new DevcontainerUpRequest(
             workspace.Id,
             fileSystem.GetRepoDirectory(workspace.Slug),
             removeExisting,
             BuildWithoutCache: noCache,
-            configPath);
+            configPath,
+            environment);
 
         var result = await devcontainer.UpAsync(request, log, cancellationToken);
 
@@ -177,6 +183,7 @@ public sealed class OperationRunner(
         workspace.LastStartedAt = timeProvider.GetUtcNow();
 
         await identityApplier.ApplyAsync(workspace, configPath, log, cancellationToken);
+        await environmentApplier.ApplyAsync(workspace, result.ContainerId, log, cancellationToken);
         await SetStatusAsync(workspace, WorkspaceStatus.Running, null);
     }
 

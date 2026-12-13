@@ -15,6 +15,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICredentialStore, CredentialStore>();
         services.AddScoped<ITemplateStore, TemplateStore>();
         services.AddScoped<ISettingsStore, SettingsStore>();
+        services.AddScoped<IEnvironmentVariableStore, EnvironmentVariableStore>();
         services.AddScoped<DevHangar.Core.Updates.IDatabaseBackup, SqliteDatabaseBackup>();
 
         return services;

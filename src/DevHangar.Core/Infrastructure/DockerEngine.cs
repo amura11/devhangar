@@ -186,6 +186,39 @@ public sealed class DockerEngine(DevHangarOptions options) : IContainerEngine, I
         return new ContainerDetails(new Dictionary<string, string>(labels), ports);
     }
 
+    public async Task<ContainerExecResult> ExecAsync(
+        string containerId,
+        string user,
+        IReadOnlyList<string> command,
+        string? standardInput,
+        CancellationToken cancellationToken)
+    {
+        var parameters = new ContainerExecCreateParameters
+        {
+            AttachStdin = standardInput is not null,
+            AttachStdout = true,
+            AttachStderr = true,
+            Tty = false,
+            User = user,
+            Cmd = command.ToList(),
+        };
+
+        var created = await _client.Exec.ExecCreateContainerAsync(containerId, parameters, cancellationToken);
+        using var stream = await _client.Exec.StartAndAttachContainerExecAsync(created.ID, false, cancellationToken);
+
+        if (standardInput is not null)
+        {
+            var bytes = System.Text.Encoding.UTF8.GetBytes(standardInput);
+            await stream.WriteAsync(bytes, 0, bytes.Length, cancellationToken);
+            stream.CloseWrite();
+        }
+
+        var (output, errors) = await stream.ReadOutputToEndAsync(cancellationToken);
+        var inspected = await _client.Exec.InspectContainerExecAsync(created.ID, cancellationToken);
+
+        return new ContainerExecResult(inspected.ExitCode, output + errors);
+    }
+
     public async Task<ITerminalSession> OpenTerminalAsync(
         string containerId,
         string? user,

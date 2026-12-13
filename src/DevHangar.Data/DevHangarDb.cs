@@ -15,6 +15,8 @@ public class DevHangarDb(DbContextOptions<DevHangarDb> options) : DbContext(opti
 
     public DbSet<Setting> Settings => Set<Setting>();
 
+    public DbSet<EnvironmentVariable> EnvironmentVariables => Set<EnvironmentVariable>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Workspace>(entity =>
@@ -40,6 +42,12 @@ public class DevHangarDb(DbContextOptions<DevHangarDb> options) : DbContext(opti
         {
             entity.HasIndex(template => template.Slug).IsUnique();
             entity.Property(template => template.Source).HasConversion<string>();
+        });
+
+        modelBuilder.Entity<EnvironmentVariable>(entity =>
+        {
+            entity.HasIndex(variable => new { variable.WorkspaceId, variable.Name });
+            entity.HasOne<Workspace>().WithMany().HasForeignKey(variable => variable.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Setting>().HasKey(setting => setting.Key);

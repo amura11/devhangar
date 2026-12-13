@@ -3,6 +3,8 @@ import type {
 	CatalogItem,
 	ComposeService,
 	DiskUsageEntry,
+	EffectiveEnvVar,
+	EnvVar,
 	PortView,
 	UpdateSettings,
 	UpdateStatus,
@@ -99,6 +101,23 @@ export const api = {
 		}),
 
 	getPorts: (slug: string) => request<PortView[]>(`/api/workspaces/${slug}/ports`),
+
+	listEnv: (slug?: string) => request<EnvVar[]>(slug ? `/api/workspaces/${slug}/env` : '/api/env'),
+
+	createEnv: (body: { name: string; value: string; isSecret: boolean }, slug?: string) =>
+		request<EnvVar>(slug ? `/api/workspaces/${slug}/env` : '/api/env', {
+			method: 'POST',
+			body: JSON.stringify(body)
+		}),
+
+	updateEnv: (id: string, body: { value: string | null; isSecret: boolean }) =>
+		request<EnvVar>(`/api/env/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+
+	deleteEnv: (id: string) => request<void>(`/api/env/${id}`, { method: 'DELETE' }),
+
+	getEffectiveEnv: (slug: string) => request<EffectiveEnvVar[]>(`/api/workspaces/${slug}/env/effective`),
+
+	applyEnv: (slug: string) => request<void>(`/api/workspaces/${slug}/env/apply`, { method: 'POST' }),
 
 	getUpdateStatus: () => request<UpdateStatus>('/api/update'),
 

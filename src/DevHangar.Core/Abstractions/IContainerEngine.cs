@@ -32,6 +32,12 @@ public interface IContainerEngine
 
     Task<ContainerDetails> InspectAsync(string containerId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Runs a command inside the container as the given user, without a terminal. The text, if any, is written to its
+    /// standard input, which keeps secrets out of the command line.
+    /// </summary>
+    Task<ContainerExecResult> ExecAsync(string containerId, string user, IReadOnlyList<string> command, string? standardInput, CancellationToken cancellationToken);
+
     Task<ITerminalSession> OpenTerminalAsync(
         string containerId,
         string? user,

@@ -243,3 +243,20 @@ export interface UpdateSettings {
 	windowStartHour: number;
 	windowEndHour: number;
 }
+
+export interface EnvVar {
+	id: string;
+	name: string;
+	isSecret: boolean;
+	/** Null for a secret: its value is never sent back. */
+	value: string | null;
+}
+
+export type EnvVarSource = 'Global' | 'Workspace' | 'OverridesGlobal';
+
+export interface EffectiveEnvVar {
+	name: string;
+	isSecret: boolean;
+	value: string | null;
+	source: EnvVarSource;
+}

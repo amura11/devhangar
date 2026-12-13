@@ -4,6 +4,7 @@ using DevHangar.Core.Catalog;
 using DevHangar.Core.Checks;
 using DevHangar.Core.Credentials;
 using DevHangar.Core.Disk;
+using DevHangar.Core.EnvVars;
 using DevHangar.Core.Git;
 using DevHangar.Core.Idle;
 using DevHangar.Core.Infrastructure;
@@ -61,6 +62,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISystemService, SystemService>();
         services.AddScoped<IWorkspaceRuntimeService, WorkspaceRuntimeService>();
         services.AddScoped<IGitIdentityApplier, GitIdentityApplier>();
+        services.AddScoped<IEnvironmentResolver, EnvironmentResolver>();
+        services.AddScoped<IEnvironmentApplier, EnvironmentApplier>();
+        services.AddScoped<IEnvironmentVariableService, EnvironmentVariableService>();
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IDiskService, DiskService>();
         services.AddScoped<IConfigBackupService, ConfigBackupService>();

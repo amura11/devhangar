@@ -5,4 +5,5 @@ public record DevcontainerUpRequest(
     string WorkspaceFolder,
     bool RemoveExistingContainer,
     bool BuildWithoutCache,
-    string? ConfigPath = null);
+    string? ConfigPath = null,
+    IReadOnlyDictionary<string, string>? Environment = null);

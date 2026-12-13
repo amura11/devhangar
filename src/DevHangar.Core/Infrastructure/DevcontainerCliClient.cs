@@ -126,23 +126,74 @@ public sealed class DevcontainerCliClient(IProcessRunner processRunner, DevHanga
 
     public async Task<DevcontainerUpResult> UpAsync(DevcontainerUpRequest request, ILogSink log, CancellationToken cancellationToken)
     {
-        var processRequest = new ProcessRequest(
-            options.DevcontainerCli,
-            BuildUpArguments(request),
-            request.WorkspaceFolder);
+        var secretsFile = await WriteSecretsFileAsync(request.Environment, cancellationToken);
 
-        var processResult = await processRunner.RunAsync(processRequest, log, cancellationToken);
-        var upResult = ParseUpResult(processResult.Stdout);
-
-        if (processResult.ExitCode != 0 || upResult is null)
+        try
         {
-            throw new DevHangarException($"devcontainer up failed (exit code {processResult.ExitCode}).");
-        }
+            var processRequest = new ProcessRequest(
+                options.DevcontainerCli,
+                BuildUpArguments(request, secretsFile),
+                request.WorkspaceFolder);
 
-        return upResult;
+            var processResult = await processRunner.RunAsync(processRequest, log, cancellationToken);
+            var upResult = ParseUpResult(processResult.Stdout);
+
+            if (processResult.ExitCode != 0 || upResult is null)
+            {
+                throw new DevHangarException($"devcontainer up failed (exit code {processResult.ExitCode}).");
+            }
+
+            return upResult;
+        }
+        finally
+        {
+            DeleteQuietly(secretsFile);
+        }
     }
 
-    private static List<string> BuildUpArguments(DevcontainerUpRequest request)
+    /// <summary>
+    /// The CLI reads variables for lifecycle commands (postCreateCommand and friends) from a file, which keeps values
+    /// out of the command line. The file is private to this user and removed as soon as the CLI is done.
+    /// </summary>
+    private async Task<string?> WriteSecretsFileAsync(IReadOnlyDictionary<string, string>? environment, CancellationToken cancellationToken)
+    {
+        if (environment is null || environment.Count == 0)
+        {
+            return null;
+        }
+
+        var directory = Path.Combine(options.DataDir, "tmp");
+        Directory.CreateDirectory(directory);
+
+        var path = Path.Combine(directory, $"env-{Guid.NewGuid():N}.json");
+
+        await using var stream = new FileStream(path, CreatePrivateFileOptions());
+        await JsonSerializer.SerializeAsync(stream, environment, cancellationToken: cancellationToken);
+
+        return path;
+    }
+
+    private static FileStreamOptions CreatePrivateFileOptions()
+    {
+        var fileOptions = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+
+        if (!OperatingSystem.IsWindows())
+        {
+            fileOptions.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
+        return fileOptions;
+    }
+
+    private static void DeleteQuietly(string? path)
+    {
+        if (path is not null && File.Exists(path))
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static List<string> BuildUpArguments(DevcontainerUpRequest request, string? secretsFile)
     {
         var arguments = new List<string>
         {
@@ -159,6 +210,12 @@ public sealed class DevcontainerCliClient(IProcessRunner processRunner, DevHanga
         {
             arguments.Add("--config");
             arguments.Add(request.ConfigPath);
+        }
+
+        if (secretsFile is not null)
+        {
+            arguments.Add("--secrets-file");
+            arguments.Add(secretsFile);
         }
 
         if (request.RemoveExistingContainer)

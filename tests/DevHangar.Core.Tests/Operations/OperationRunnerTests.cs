@@ -1,5 +1,6 @@
 using DevHangar.Core.Abstractions;
 using DevHangar.Core.Domain;
+using DevHangar.Core.EnvVars;
 using DevHangar.Core.Git;
 using DevHangar.Core.Operations;
 using DevHangar.Core.Tests.Fakes;
@@ -20,6 +21,7 @@ public class OperationRunnerTests
     private readonly FakeDevcontainerCli _devcontainer = new();
     private readonly FakeContainerEngine _containers = new();
     private readonly FakeOperationEvents _events = new();
+    private readonly FakeEnvironmentVariableStore _environment = new();
     private readonly OperationRunner _runner;
 
     public OperationRunnerTests()
@@ -32,11 +34,31 @@ public class OperationRunnerTests
             _git,
             new GitAuthProvider(_credentials, new ReversingSecretProtector()),
             new GitIdentityApplier(_devcontainer, new FakeSettingsStore(), _fileSystem),
+            new EnvironmentResolver(_environment, new ReversingSecretProtector()),
+            new EnvironmentApplier(new EnvironmentResolver(_environment, new ReversingSecretProtector()), _containers),
             _devcontainer,
             _containers,
             _events,
             new FakeTimeProvider(),
             NullLogger<OperationRunner>.Instance);
+    }
+
+    [Fact]
+    public async Task Run_Create_PassesTheWorkspacesVariablesToUpAndWritesThemIntoTheContainer()
+    {
+        var operation = AddWorkspaceWithOperation(OperationKind.Create, out var workspace);
+        _environment.Items.Add(new EnvironmentVariable { Name = "GLOBAL_ONE", Value = "g" });
+        _environment.Items.Add(new EnvironmentVariable { WorkspaceId = workspace.Id, Name = "OWN", Value = "o" });
+        _containers.Details = new ContainerDetails(new Dictionary<string, string>(), []);
+
+        await _runner.RunAsync(operation.Id, CancellationToken.None);
+
+        var request = Assert.Single(_devcontainer.UpRequests);
+        Assert.Equal("g", request.Environment?["GLOBAL_ONE"]);
+        Assert.Equal("o", request.Environment?["OWN"]);
+        var write = Assert.Single(_containers.ExecCalls);
+        Assert.Equal("root", write.User);
+        Assert.Contains("export OWN='o'", write.StandardInput, StringComparison.Ordinal);
     }
 
     [Fact]

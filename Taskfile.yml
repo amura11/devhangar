@@ -21,8 +21,9 @@ tasks:
       - task: restore:frontend
 
   restore:backend:
-    desc: Restore .NET packages
+    desc: Restore .NET tools and packages
     cmds:
+      - dotnet tool restore
       - dotnet restore {{.SOLUTION}}
 
   restore:frontend:
@@ -79,6 +80,11 @@ tasks:
     desc: Run every test suite
     cmds:
       - task: test:backend
+
+  migrate:add:
+    desc: "Add an EF Core migration: task migrate:add -- <Name>"
+    cmds:
+      - dotnet ef migrations add {{.CLI_ARGS}} --project src/DevHangar.Data
 
   format:
     desc: Apply .NET formatting

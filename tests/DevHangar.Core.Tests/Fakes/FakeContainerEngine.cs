@@ -80,6 +80,17 @@ public sealed class FakeContainerEngine : IContainerEngine
         return Task.FromResult(Details);
     }
 
+    public Collection<ExecCall> ExecCalls { get; } = [];
+
+    public long ExecExitCode { get; set; }
+
+    public Task<ContainerExecResult> ExecAsync(string containerId, string user, IReadOnlyList<string> command, string? standardInput, CancellationToken cancellationToken)
+    {
+        ExecCalls.Add(new ExecCall(user, command.ToList(), standardInput));
+
+        return Task.FromResult(new ContainerExecResult(ExecExitCode, ""));
+    }
+
     public Task<ITerminalSession> OpenTerminalAsync(string containerId, string? user, string? workingDirectory, int columns, int rows, CancellationToken cancellationToken)
     {
         throw new NotSupportedException();
@@ -101,3 +112,5 @@ public sealed class FakeContainerEngine : IContainerEngine
         return Task.CompletedTask;
     }
 }
+
+public record ExecCall(string User, IReadOnlyList<string> Command, string? StandardInput);

@@ -4,6 +4,7 @@
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Save from '@lucide/svelte/icons/save';
 	import Trash from '@lucide/svelte/icons/trash';
+	import EnvVarEditor from '$lib/components/EnvVarEditor.svelte';
 	import UpdatesPanel from '$lib/components/UpdatesPanel.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import { api } from '$lib/api';
@@ -213,6 +214,15 @@
 
 		<button class="btn preset-filled-primary-500" type="submit"><Save class="size-4" />Save</button>
 	</form>
+
+	<section class="card preset-filled-surface-100-900 space-y-3 p-6">
+		<h2 class="h5">Environment variables</h2>
+		<p class="text-xs opacity-70">
+			Passed into every workspace container, for things like API tokens. A workspace can override any of them in its own
+			Environment tab. Mark a value as secret to encrypt it and hide it; secrets are never shown again.
+		</p>
+		<EnvVarEditor />
+	</section>
 
 	<UpdatesPanel />
 

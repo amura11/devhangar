@@ -260,6 +260,18 @@ Both methods below are supported, chosen per workspace.
 ### 7.3 Git identity
 Settings hold a default `user.name` and `user.email`. DevHangar applies them inside containers through a postCreate step, or relies on VS Code copying `.gitconfig` when it attaches. A workspace can override them.
 
+### 7.4 Environment variables
+
+Variables for workspace containers (API tokens such as `CLAUDE_CODE_OAUTH_TOKEN`, `GH_TOKEN`) are set in two scopes: **global** (Settings) and **per workspace**, where a workspace variable replaces a global one of the same name. Each variable can be flagged **secret**: secrets are encrypted with Data Protection, shown masked, and never returned by the API (editing one means typing a new value or leaving the box empty to keep it).
+
+They reach the container two ways, because no single mechanism covers everything:
+1. **`devcontainer up --secrets-file`** (a private temporary file, deleted afterwards) so lifecycle commands such as `postCreateCommand` see them. Nothing goes on a command line.
+2. **`/etc/profile.d/devhangar-env.sh`**, written as root over `docker exec` standard input (mode 600, owned by the remote user, values single-quoted so the shell treats them literally). Login shells read it, which is how VS Code's environment probe, SSH sessions and the browser terminal pick the variables up. Removing every variable removes the file.
+
+Both happen on every start, rebuild and restart; "Apply now" on the workspace's Environment tab rewrites the file in a running container. Processes already running keep their old environment.
+
+The values are necessarily plaintext inside the container's own filesystem, like any environment variable. They are never written to the repo, the Config Store or the logs.
+
 ## 8. Data Model (EF Core / SQLite)
 
 ```

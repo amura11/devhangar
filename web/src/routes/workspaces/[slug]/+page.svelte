@@ -19,6 +19,7 @@
 	import ConnectPanel from '$lib/components/ConnectPanel.svelte';
 	import LogViewer from '$lib/components/LogViewer.svelte';
 	import Modal from '$lib/components/Modal.svelte';
+	import WorkspaceEnvironment from '$lib/components/WorkspaceEnvironment.svelte';
 	import ServicesPanel from '$lib/components/ServicesPanel.svelte';
 	import PortsPanel from '$lib/components/PortsPanel.svelte';
 	import StatsPanel from '$lib/components/StatsPanel.svelte';
@@ -36,7 +37,7 @@
 	let error = $state<string | null>(null);
 	let gitStatus = $state<GitStatus | null>(null);
 	let connection: EventConnection | null = null;
-	let tab = $state<'overview' | 'terminal' | 'config'>('overview');
+	let tab = $state<'overview' | 'terminal' | 'environment' | 'config'>('overview');
 	let cpu = $state<number | null>(null);
 	let memory = $state<number | null>(null);
 	let memoryLimit = $state<number | null>(null);
@@ -265,6 +266,7 @@
 	<div class="mb-4 flex gap-2 border-b border-surface-200-800">
 		<button class="btn btn-sm {tab === 'overview' ? 'preset-tonal' : ''}" onclick={() => (tab = 'overview')}>Overview</button>
 		<button class="btn btn-sm {tab === 'terminal' ? 'preset-tonal' : ''}" onclick={() => (tab = 'terminal')}>Terminal</button>
+		<button class="btn btn-sm {tab === 'environment' ? 'preset-tonal' : ''}" onclick={() => (tab = 'environment')}>Environment</button>
 		<button class="btn btn-sm {tab === 'config' ? 'preset-tonal' : ''}" onclick={() => (tab = 'config')}>Config</button>
 	</div>
 
@@ -274,6 +276,8 @@
 		{:else}
 			<p class="text-sm opacity-70">Start the workspace to open a terminal.</p>
 		{/if}
+	{:else if tab === 'environment'}
+		<WorkspaceEnvironment {slug} running={workspace.status === 'Running'} />
 	{:else if tab === 'config'}
 		<ConfigTab {workspace} onChanged={refresh} onStartRequested={startFromConfigTab} />
 	{:else}

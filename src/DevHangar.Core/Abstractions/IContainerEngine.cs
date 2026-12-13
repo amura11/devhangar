@@ -1,0 +1,20 @@
+namespace DevHangar.Core.Abstractions;
+
+/// <summary>
+/// The Docker daemon. Containers are always found by label, never by name (design §5.4).
+/// </summary>
+public interface IContainerEngine
+{
+    Task<ContainerInfo?> FindWorkspaceContainerAsync(Guid workspaceId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Renames the container to the given name, adding a numeric suffix if the name is taken. Returns the final name.
+    /// </summary>
+    Task<string> RenameAsync(string containerId, string preferredName, CancellationToken cancellationToken);
+
+    Task StopAsync(string containerId, CancellationToken cancellationToken);
+
+    Task RemoveAsync(string containerId, CancellationToken cancellationToken);
+
+    Task<string> GetVersionAsync(CancellationToken cancellationToken);
+}

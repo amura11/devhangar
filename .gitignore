@@ -1,0 +1,27 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.trx
+
+# Built frontend copied into the API
+src/DevHangar.Api/wwwroot/
+
+# Local data / databases
+.data/
+*.db
+*.db-shm
+*.db-wal
+
+# Editors / OS
+.idea/
+.DS_Store
+*.swp
+
+# Env
+.env
+.env.*
+!.env.example

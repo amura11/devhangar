@@ -1,0 +1,19 @@
+# Example deployment. All host-specific values come from .env (see README).
+services:
+  devhangar:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: devhangar:local
+    restart: unless-stopped
+    user: "${DEVHANGAR_UID:-1000}:${DOCKER_GID:?set DOCKER_GID to the host docker group id}"
+    ports:
+      - "${DEVHANGAR_BIND:-0.0.0.0}:8080:8080"
+    environment:
+      DEVHANGAR_DATA_DIR: ${DEVHANGAR_DATA_DIR:?set DEVHANGAR_DATA_DIR}
+      DEVHANGAR_SSH_AUTH_SOCK: /ssh-agent.sock
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Same-path rule: identical path inside and outside (docs/DESIGN.md §5.2)
+      - ${DEVHANGAR_DATA_DIR}:${DEVHANGAR_DATA_DIR}
+      - ${SSH_AGENT_SOCKET:-/run/user/1000/ssh-agent.socket}:/ssh-agent.sock

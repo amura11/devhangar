@@ -1,0 +1,179 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { api } from '$lib/api';
+	import { connectEvents, type EventConnection } from '$lib/events';
+	import ConnectPanel from '$lib/components/ConnectPanel.svelte';
+	import LogViewer from '$lib/components/LogViewer.svelte';
+	import StatusBadge from '$lib/components/StatusBadge.svelte';
+	import type { Operation, Workspace, WorkspaceAction, WorkspaceStatus } from '$lib/types';
+
+	const slug = $derived(page.params.slug ?? '');
+
+	let workspace = $state<Workspace | null>(null);
+	let operations = $state<Operation[]>([]);
+	let selectedOperationId = $state<string | null>(null);
+	let logLines = $state<string[]>([]);
+	let error = $state<string | null>(null);
+	let connection: EventConnection | null = null;
+
+	const busyStatuses: WorkspaceStatus[] = ['Creating', 'Cloning', 'Building', 'Deleting'];
+	const isBusy = $derived(workspace !== null && busyStatuses.includes(workspace.status));
+	const selectedOperation = $derived(operations.find((o) => o.id === selectedOperationId));
+	const canCancel = $derived(selectedOperation?.state === 'Running');
+
+	async function refresh() {
+		workspace = await api.getWorkspace(slug);
+		operations = await api.listOperations(workspace.id);
+	}
+
+	async function showOperationLog(operationId: string) {
+		selectedOperationId = operationId;
+		logLines = [];
+
+		await connection?.subscribeOperation(operationId);
+
+		const text = await api.getOperationLog(operationId);
+		logLines = text === '' ? [] : text.replace(/\n$/, '').split('\n');
+	}
+
+	function appendLogLine(operationId: string, line: string, stream: string) {
+		if (operationId !== selectedOperationId) {
+			return;
+		}
+
+		logLines.push(stream === 'stderr' ? `[err] ${line}` : line);
+	}
+
+	function applyStatus(workspaceId: string, status: string, message: string | null) {
+		if (workspace?.id !== workspaceId) {
+			return;
+		}
+
+		workspace.status = status as WorkspaceStatus;
+		workspace.statusMessage = message;
+	}
+
+	async function runAction(action: WorkspaceAction) {
+		error = null;
+
+		try {
+			const started = await api.runAction(slug, action);
+			await refresh();
+			await showOperationLog(started.operationId);
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Action failed';
+		}
+	}
+
+	async function deleteWorkspace() {
+		if (!confirm('Delete this workspace and its container?')) {
+			return;
+		}
+
+		const deleteFiles = confirm(
+			'Also delete the cloned files?\n\nOK deletes them (unpushed work is lost). Cancel keeps them on disk.'
+		);
+
+		await api.deleteWorkspace(slug, !deleteFiles);
+	}
+
+	async function cancelSelected() {
+		if (selectedOperationId) {
+			await api.cancelOperation(selectedOperationId);
+		}
+	}
+
+	async function onOperationFinished() {
+		await refresh();
+	}
+
+	function removeWhenDeleted(workspaceId: string) {
+		if (workspace?.id === workspaceId) {
+			goto('/');
+		}
+	}
+
+	async function start() {
+		connection = await connectEvents({
+			onStatusChanged: applyStatus,
+			onOperationLog: appendLogLine,
+			onOperationFinished,
+			onWorkspaceDeleted: removeWhenDeleted
+		});
+
+		await refresh();
+
+		const fromQuery = page.url.searchParams.get('operation');
+		const latest = operations.at(0)?.id;
+		const toShow = fromQuery ?? latest;
+
+		if (toShow) {
+			await showOperationLog(toShow);
+		}
+	}
+
+	$effect(() => {
+		start().catch((e) => (error = e instanceof Error ? e.message : 'Could not load workspace'));
+
+		return () => {
+			connection?.close();
+		};
+	});
+</script>
+
+{#if workspace}
+	<div class="mb-6 flex flex-wrap items-center justify-between gap-2">
+		<div>
+			<h1 class="h3">{workspace.displayName}</h1>
+			<p class="text-sm opacity-70">{workspace.repoUrl}{workspace.branch ? ` @ ${workspace.branch}` : ''}</p>
+		</div>
+		<StatusBadge status={workspace.status} />
+	</div>
+
+	{#if workspace.statusMessage}
+		<p class="mb-4 text-sm text-error-500">{workspace.statusMessage}</p>
+	{/if}
+	{#if error}
+		<p class="mb-4 text-sm text-error-500">{error}</p>
+	{/if}
+
+	<div class="mb-6 flex flex-wrap gap-2">
+		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('start')}>Start</button>
+		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('stop')}>Stop</button>
+		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('restart')}>Restart</button>
+		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('rebuild')}>Rebuild</button>
+		<button class="btn preset-tonal-error" disabled={isBusy} onclick={deleteWorkspace}>Delete</button>
+	</div>
+
+	<div class="grid gap-6 lg:grid-cols-[1fr_2fr]">
+		<ConnectPanel {slug} />
+
+		<section class="space-y-3">
+			<div class="flex items-center justify-between gap-2">
+				<h2 class="h5">Logs</h2>
+				<div class="flex items-center gap-2">
+					{#if canCancel}
+						<button class="btn btn-sm preset-tonal-error" onclick={cancelSelected}>Cancel</button>
+					{/if}
+					<select
+						class="select w-auto"
+						value={selectedOperationId}
+						onchange={(e) => showOperationLog(e.currentTarget.value)}
+					>
+						{#each operations as operation (operation.id)}
+							<option value={operation.id}>
+								{operation.kind} · {operation.state} · {new Date(operation.queuedAt).toLocaleString()}
+							</option>
+						{/each}
+					</select>
+				</div>
+			</div>
+			<LogViewer lines={logLines} />
+		</section>
+	</div>
+{:else if error}
+	<p class="card preset-filled-error-500 p-4">{error}</p>
+{:else}
+	<p class="opacity-70">Loading…</p>
+{/if}

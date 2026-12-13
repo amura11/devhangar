@@ -1,0 +1,252 @@
+using System.Diagnostics.CodeAnalysis;
+using DevHangar.Core.Abstractions;
+using DevHangar.Core.Domain;
+using Microsoft.Extensions.Logging;
+
+namespace DevHangar.Core.Operations;
+
+/// <summary>
+/// Executes one queued operation: updates the workspace status and streams the log to disk and to live subscribers.
+/// </summary>
+public sealed class OperationRunner(
+    IWorkspaceStore workspaces,
+    IOperationStore operations,
+    IWorkspaceFileSystem fileSystem,
+    IGitClient git,
+    IDevcontainerCli devcontainer,
+    IContainerEngine containers,
+    IOperationEvents events,
+    TimeProvider timeProvider,
+    ILogger<OperationRunner> logger) : IOperationRunner
+{
+    public async Task RunAsync(Guid operationId, CancellationToken cancellationToken)
+    {
+        var operation = await operations.FindAsync(operationId, CancellationToken.None);
+
+        if (operation is null)
+        {
+            return;
+        }
+
+        var workspace = await workspaces.FindByIdAsync(operation.WorkspaceId, CancellationToken.None);
+
+        if (workspace is null)
+        {
+            await FinishAsync(operation, OperationState.Failed, "Workspace not found");
+
+            return;
+        }
+
+        await MarkRunningAsync(operation, workspace);
+
+        using var fileLog = fileSystem.OpenLog(operation.LogPath);
+        var log = new EventLogSink(operation.Id, fileLog, events);
+
+        var outcome = await ExecuteAsync(operation, workspace, log, cancellationToken);
+
+        await FinishAsync(operation, outcome.State, outcome.Summary);
+    }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Top-level boundary of an operation: any failure is recorded on the operation and workspace.")]
+    private async Task<OperationOutcome> ExecuteAsync(
+        Operation operation,
+        Workspace workspace,
+        ILogSink log,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await DispatchAsync(operation, workspace, log, cancellationToken);
+            WriteLine(log, LogChannel.Stdout, "✓ Done");
+
+            return new OperationOutcome(OperationState.Succeeded, "Done");
+        }
+        catch (OperationCanceledException)
+        {
+            WriteLine(log, LogChannel.Stderr, "Cancelled");
+            await MarkErrorUnlessDeletingAsync(operation, workspace, "Cancelled");
+
+            return new OperationOutcome(OperationState.Cancelled, "Cancelled");
+        }
+        catch (DevHangarException exception)
+        {
+            return await FailAsync(operation, workspace, log, exception.Message);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Operation {OperationId} ({Kind}) crashed", operation.Id, operation.Kind);
+
+            return await FailAsync(operation, workspace, log, exception.Message);
+        }
+    }
+
+    private Task DispatchAsync(Operation operation, Workspace workspace, ILogSink log, CancellationToken cancellationToken)
+    {
+        return operation.Kind switch
+        {
+            OperationKind.Create => CreateAsync(workspace, log, cancellationToken),
+            OperationKind.Start => BringUpAsync(workspace, log, removeExisting: false, cancellationToken),
+            OperationKind.Rebuild => BringUpAsync(workspace, log, removeExisting: true, cancellationToken),
+            OperationKind.Stop => StopAsync(workspace, log, cancellationToken),
+            OperationKind.Delete => DeleteAsync(workspace, operation, log, cancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(operation), operation.Kind, null),
+        };
+    }
+
+    private async Task CreateAsync(Workspace workspace, ILogSink log, CancellationToken cancellationToken)
+    {
+        if (fileSystem.IsCloned(workspace.Slug))
+        {
+            WriteLine(log, LogChannel.Stdout, "→ Repo already cloned, skipping clone");
+        }
+        else
+        {
+            await CloneAsync(workspace, log, cancellationToken);
+        }
+
+        WriteLine(log, LogChannel.Stdout, "→ Detecting devcontainer config");
+        var repoDirectory = fileSystem.GetRepoDirectory(workspace.Slug);
+
+        if (!devcontainer.HasRepoConfig(repoDirectory))
+        {
+            throw new DevHangarException(
+                "This repo has no .devcontainer/devcontainer.json. Detached Configs, for repos without one, arrive in a later milestone.");
+        }
+
+        await BringUpAsync(workspace, log, removeExisting: false, cancellationToken);
+    }
+
+    private async Task CloneAsync(Workspace workspace, ILogSink log, CancellationToken cancellationToken)
+    {
+        await SetStatusAsync(workspace, WorkspaceStatus.Cloning, null);
+        WriteLine(log, LogChannel.Stdout, $"→ Cloning {workspace.RepoUrl}");
+
+        fileSystem.PrepareForClone(workspace.Slug);
+        var repoDirectory = fileSystem.GetRepoDirectory(workspace.Slug);
+
+        await git.CloneAsync(workspace.RepoUrl, workspace.Branch, repoDirectory, log, cancellationToken);
+    }
+
+    private async Task BringUpAsync(Workspace workspace, ILogSink log, bool removeExisting, CancellationToken cancellationToken)
+    {
+        await SetStatusAsync(workspace, WorkspaceStatus.Building, null);
+
+        var action = removeExisting ? "Rebuilding" : "Building and starting";
+        WriteLine(log, LogChannel.Stdout, $"→ {action} container");
+
+        var request = new DevcontainerUpRequest(
+            workspace.Id,
+            fileSystem.GetRepoDirectory(workspace.Slug),
+            removeExisting,
+            BuildWithoutCache: false);
+
+        var result = await devcontainer.UpAsync(request, log, cancellationToken);
+
+        var preferredName = $"devhangar-{workspace.Slug}";
+        var containerName = await containers.RenameAsync(result.ContainerId, preferredName, CancellationToken.None);
+        WriteLine(log, LogChannel.Stdout, $"→ Container is named {containerName}");
+
+        workspace.ContainerId = result.ContainerId;
+        workspace.ContainerName = containerName;
+        workspace.RemoteWorkspaceFolder = result.RemoteWorkspaceFolder;
+        workspace.LastStartedAt = timeProvider.GetUtcNow();
+
+        await SetStatusAsync(workspace, WorkspaceStatus.Running, null);
+    }
+
+    private async Task StopAsync(Workspace workspace, ILogSink log, CancellationToken cancellationToken)
+    {
+        var container = await containers.FindWorkspaceContainerAsync(workspace.Id, cancellationToken);
+
+        if (container is not null)
+        {
+            WriteLine(log, LogChannel.Stdout, $"→ Stopping {container.Name}");
+            await containers.StopAsync(container.Id, cancellationToken);
+        }
+
+        await SetStatusAsync(workspace, WorkspaceStatus.Stopped, null);
+    }
+
+    private async Task DeleteAsync(Workspace workspace, Operation operation, ILogSink log, CancellationToken cancellationToken)
+    {
+        await SetStatusAsync(workspace, WorkspaceStatus.Deleting, null);
+
+        var container = await containers.FindWorkspaceContainerAsync(workspace.Id, cancellationToken);
+
+        if (container is not null)
+        {
+            WriteLine(log, LogChannel.Stdout, $"→ Removing container {container.Name}");
+            await containers.RemoveAsync(container.Id, cancellationToken);
+        }
+
+        if (operation.KeepFiles)
+        {
+            var repoDirectory = fileSystem.GetRepoDirectory(workspace.Slug);
+            WriteLine(log, LogChannel.Stdout, $"→ Keeping files in {repoDirectory}");
+        }
+        else
+        {
+            WriteLine(log, LogChannel.Stdout, "→ Deleting workspace files");
+            fileSystem.DeleteWorkspace(workspace.Slug);
+        }
+
+        operations.RemoveForWorkspaceExcept(workspace.Id, operation.Id);
+        workspaces.Remove(workspace);
+        await workspaces.SaveAsync(CancellationToken.None);
+
+        await events.WorkspaceDeletedAsync(workspace.Id);
+    }
+
+    private async Task<OperationOutcome> FailAsync(Operation operation, Workspace workspace, ILogSink log, string message)
+    {
+        WriteLine(log, LogChannel.Stderr, $"✗ {message}");
+        await MarkErrorUnlessDeletingAsync(operation, workspace, message);
+
+        return new OperationOutcome(OperationState.Failed, message);
+    }
+
+    private async Task MarkErrorUnlessDeletingAsync(Operation operation, Workspace workspace, string message)
+    {
+        if (operation.Kind == OperationKind.Delete)
+        {
+            return;
+        }
+
+        await SetStatusAsync(workspace, WorkspaceStatus.Error, message);
+    }
+
+    private async Task MarkRunningAsync(Operation operation, Workspace workspace)
+    {
+        operation.State = OperationState.Running;
+        operation.StartedAt = timeProvider.GetUtcNow();
+        workspace.LastOperationId = operation.Id;
+
+        await operations.SaveAsync(CancellationToken.None);
+    }
+
+    private async Task FinishAsync(Operation operation, OperationState state, string summary)
+    {
+        operation.State = state;
+        operation.Summary = summary;
+        operation.FinishedAt = timeProvider.GetUtcNow();
+
+        await operations.SaveAsync(CancellationToken.None);
+        await events.OperationFinishedAsync(operation.Id, state);
+    }
+
+    private async Task SetStatusAsync(Workspace workspace, WorkspaceStatus status, string? message)
+    {
+        workspace.Status = status;
+        workspace.StatusMessage = message;
+
+        await workspaces.SaveAsync(CancellationToken.None);
+        await events.WorkspaceStatusChangedAsync(workspace.Id, status.ToString(), message);
+    }
+
+    private static void WriteLine(ILogSink log, LogChannel channel, string text)
+    {
+        log.Write(new LogLine(channel, text));
+    }
+
+    private sealed record OperationOutcome(OperationState State, string Summary);
+}

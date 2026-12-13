@@ -1,0 +1,80 @@
+using DevHangar.Api.Contracts;
+using DevHangar.Core.Workspaces;
+
+namespace DevHangar.Api.Endpoints;
+
+public static class WorkspaceEndpoints
+{
+    public static void MapWorkspaceEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/workspaces");
+
+        group.MapGet("/", ListAsync);
+        group.MapPost("/", CreateAsync);
+        group.MapGet("/{idOrSlug}", GetAsync);
+        group.MapDelete("/{idOrSlug}", DeleteAsync);
+        group.MapGet("/{idOrSlug}/connect", GetConnectInfoAsync);
+        group.MapPost("/{idOrSlug}/start", (string idOrSlug, IWorkspaceService service, CancellationToken ct) => QueueAsync(idOrSlug, WorkspaceAction.Start, service, ct));
+        group.MapPost("/{idOrSlug}/stop", (string idOrSlug, IWorkspaceService service, CancellationToken ct) => QueueAsync(idOrSlug, WorkspaceAction.Stop, service, ct));
+        group.MapPost("/{idOrSlug}/restart", (string idOrSlug, IWorkspaceService service, CancellationToken ct) => QueueAsync(idOrSlug, WorkspaceAction.Restart, service, ct));
+        group.MapPost("/{idOrSlug}/rebuild", (string idOrSlug, IWorkspaceService service, CancellationToken ct) => QueueAsync(idOrSlug, WorkspaceAction.Rebuild, service, ct));
+    }
+
+    private static async Task<IResult> ListAsync(IWorkspaceService service, CancellationToken cancellationToken)
+    {
+        var workspaces = await service.ListAsync(cancellationToken);
+        var dtos = workspaces.Select(workspace => workspace.ToDto());
+
+        return Results.Ok(dtos);
+    }
+
+    private static async Task<IResult> GetAsync(string idOrSlug, IWorkspaceService service, CancellationToken cancellationToken)
+    {
+        var workspace = await service.GetAsync(idOrSlug, cancellationToken);
+
+        return Results.Ok(workspace.ToDto());
+    }
+
+    private static async Task<IResult> CreateAsync(
+        CreateWorkspaceRequest request,
+        IWorkspaceService service,
+        CancellationToken cancellationToken)
+    {
+        var command = new CreateWorkspaceCommand(request.RepoUrl, request.Branch, request.Name);
+        var created = await service.CreateAsync(command, cancellationToken);
+
+        var response = new CreateWorkspaceResponse(created.Workspace.ToDto(), created.Operation.Id);
+
+        return Results.Created($"/api/workspaces/{created.Workspace.Slug}", response);
+    }
+
+    private static async Task<IResult> QueueAsync(
+        string idOrSlug,
+        WorkspaceAction action,
+        IWorkspaceService service,
+        CancellationToken cancellationToken)
+    {
+        var operation = await service.QueueActionAsync(idOrSlug, action, cancellationToken);
+
+        return Results.Accepted(value: new OperationAcceptedResponse(operation.Id));
+    }
+
+    private static async Task<IResult> DeleteAsync(
+        string idOrSlug,
+        bool? keepFiles,
+        IWorkspaceService service,
+        CancellationToken cancellationToken)
+    {
+        // Keeping the clone is the safe default, because it may hold unpushed work (design §4.4).
+        var operation = await service.QueueDeleteAsync(idOrSlug, keepFiles ?? true, cancellationToken);
+
+        return Results.Accepted(value: new OperationAcceptedResponse(operation.Id));
+    }
+
+    private static async Task<IResult> GetConnectInfoAsync(string idOrSlug, IWorkspaceService service, CancellationToken cancellationToken)
+    {
+        var info = await service.GetConnectInfoAsync(idOrSlug, cancellationToken);
+
+        return Results.Ok(info);
+    }
+}

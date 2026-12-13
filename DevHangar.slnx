@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DevHangar.Api/DevHangar.Api.csproj" />
+    <Project Path="src/DevHangar.Core/DevHangar.Core.csproj" />
+    <Project Path="src/DevHangar.Data/DevHangar.Data.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DevHangar.Core.Tests/DevHangar.Core.Tests.csproj" />
+    <Project Path="tests/DevHangar.Integration.Tests/DevHangar.Integration.Tests.csproj" />
+  </Folder>
+</Solution>

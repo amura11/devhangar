@@ -1,0 +1,3 @@
+namespace DevHangar.Core.Workspaces;
+
+public record CreateWorkspaceCommand(string RepoUrl, string? Branch, string? Name);

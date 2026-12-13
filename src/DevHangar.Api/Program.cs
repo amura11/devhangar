@@ -1,0 +1,64 @@
+using System.Text.Json.Serialization;
+using DevHangar.Api.Endpoints;
+using DevHangar.Api.Http;
+using DevHangar.Api.Hubs;
+using DevHangar.Core;
+using DevHangar.Core.Abstractions;
+using DevHangar.Data;
+
+var builder = WebApplication.CreateBuilder(args);
+var options = ReadOptions(builder.Configuration);
+
+builder.Services.AddDevHangarCore(options);
+builder.Services.AddDevHangarData(Path.Combine(options.DataDir, "devhangar.db"));
+builder.Services.AddSingleton<IOperationEvents, SignalROperationEvents>();
+
+builder.Services.AddExceptionHandler<DevHangarExceptionHandler>();
+builder.Services.AddProblemDetails();
+builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services
+    .AddSignalR()
+    .AddJsonProtocol(json => json.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+var app = builder.Build();
+
+app.Services.MigrateDevHangarDatabase();
+
+app.UseExceptionHandler();
+app.UseMiddleware<SameOriginMiddleware>();
+
+app.MapSystemEndpoints();
+app.MapWorkspaceEndpoints();
+app.MapOperationEndpoints();
+app.MapSettingsEndpoints();
+app.MapHub<EventsHub>("/hubs/events");
+
+// The built SvelteKit app (web/build) is copied into wwwroot for production images.
+// In development the Vite dev server (port 5173) serves the UI and proxies /api and /hubs here.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.MapFallbackToFile("index.html");
+
+app.Run();
+
+static DevHangarOptions ReadOptions(IConfiguration configuration)
+{
+    var dataDir = configuration["DEVHANGAR_DATA_DIR"];
+
+    if (string.IsNullOrWhiteSpace(dataDir) || !Path.IsPathRooted(dataDir))
+    {
+        throw new InvalidOperationException("DEVHANGAR_DATA_DIR must be set to an absolute path (see docs/DESIGN.md §5.2).");
+    }
+
+    Directory.CreateDirectory(dataDir);
+
+    return new DevHangarOptions
+    {
+        DataDir = dataDir,
+        SshAuthSock = configuration["DEVHANGAR_SSH_AUTH_SOCK"],
+        DockerHost = configuration["DOCKER_HOST"] ?? "unix:///var/run/docker.sock",
+        DevcontainerCli = configuration["DEVHANGAR_DEVCONTAINER_CLI"] ?? "devcontainer",
+    };
+}
+
+public partial class Program;

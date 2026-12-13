@@ -1,0 +1,92 @@
+using DevHangar.Core.Domain;
+using DevHangar.Core.Tests.Fakes;
+using DevHangar.Core.Workspaces;
+using Microsoft.Extensions.Time.Testing;
+
+namespace DevHangar.Core.Tests.Workspaces;
+
+public class WorkspaceServiceTests
+{
+    private readonly FakeWorkspaceStore _workspaces = new();
+    private readonly FakeOperationStore _operations = new();
+    private readonly FakeOperationScheduler _scheduler = new();
+    private readonly WorkspaceService _service;
+
+    public WorkspaceServiceTests()
+    {
+        _service = new WorkspaceService(
+            _workspaces,
+            _operations,
+            new FakeSettingsStore(),
+            new FakeWorkspaceFileSystem(),
+            _scheduler,
+            new FakeTimeProvider());
+    }
+
+    [Fact]
+    public async Task Create_WithRepoUrlOnly_UsesSlugFromRepoAndQueuesCreateOperation()
+    {
+        var command = new CreateWorkspaceCommand("git@github.com:amura11/demo.git", null, null);
+
+        var created = await _service.CreateAsync(command, CancellationToken.None);
+
+        Assert.Equal("amura11-demo", created.Workspace.Slug);
+        Assert.Equal(OperationKind.Create, created.Operation.Kind);
+        Assert.Contains(created.Operation.Id, _scheduler.Enqueued);
+    }
+
+    [Fact]
+    public async Task Create_WhenSuggestedSlugIsTaken_AddsNumericSuffix()
+    {
+        var command = new CreateWorkspaceCommand("git@github.com:amura11/demo.git", null, null);
+        await _service.CreateAsync(command, CancellationToken.None);
+
+        var second = await _service.CreateAsync(command, CancellationToken.None);
+
+        Assert.Equal("amura11-demo-2", second.Workspace.Slug);
+    }
+
+    [Fact]
+    public async Task Create_WhenExplicitNameIsTaken_ThrowsConflict()
+    {
+        var command = new CreateWorkspaceCommand("git@github.com:amura11/demo.git", null, "mine");
+        await _service.CreateAsync(command, CancellationToken.None);
+
+        var exception = await Assert.ThrowsAsync<DevHangarException>(() => _service.CreateAsync(command, CancellationToken.None));
+
+        Assert.Equal(DevHangarErrorKind.Conflict, exception.Kind);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("--upload-pack=evil")]
+    [InlineData("has space")]
+    public async Task Create_WithInvalidRepoUrl_ThrowsInvalid(string repoUrl)
+    {
+        var command = new CreateWorkspaceCommand(repoUrl, null, null);
+
+        var exception = await Assert.ThrowsAsync<DevHangarException>(() => _service.CreateAsync(command, CancellationToken.None));
+
+        Assert.Equal(DevHangarErrorKind.Invalid, exception.Kind);
+    }
+
+    [Fact]
+    public async Task QueueAction_ForRestart_QueuesStopThenStart()
+    {
+        var created = await _service.CreateAsync(new CreateWorkspaceCommand("https://example.com/o/r", null, null), CancellationToken.None);
+        _scheduler.Enqueued.Clear();
+
+        var last = await _service.QueueActionAsync(created.Workspace.Slug, WorkspaceAction.Restart, CancellationToken.None);
+
+        Assert.Equal(OperationKind.Start, last.Kind);
+        Assert.Equal(2, _scheduler.Enqueued.Count);
+    }
+
+    [Fact]
+    public async Task Get_WhenWorkspaceDoesNotExist_ThrowsNotFound()
+    {
+        var exception = await Assert.ThrowsAsync<DevHangarException>(() => _service.GetAsync("missing", CancellationToken.None));
+
+        Assert.Equal(DevHangarErrorKind.NotFound, exception.Kind);
+    }
+}

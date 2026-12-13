@@ -39,6 +39,7 @@ app.MapCredentialEndpoints();
 app.MapHostKeyEndpoints();
 app.MapCatalogEndpoints();
 app.MapDiskEndpoints();
+app.MapUpdateEndpoints();
 app.MapHub<EventsHub>("/hubs/events");
 app.MapHub<TerminalHub>("/hubs/terminal");
 
@@ -67,6 +68,8 @@ static DevHangarOptions ReadOptions(IConfiguration configuration)
         SshAuthSock = configuration["DEVHANGAR_SSH_AUTH_SOCK"],
         DockerHost = configuration["DOCKER_HOST"] ?? "unix:///var/run/docker.sock",
         DevcontainerCli = configuration["DEVHANGAR_DEVCONTAINER_CLI"] ?? "devcontainer",
+        Version = configuration["DEVHANGAR_VERSION"] ?? "dev",
+        UpdaterImage = configuration["DEVHANGAR_UPDATER_IMAGE"],
     };
 }
 

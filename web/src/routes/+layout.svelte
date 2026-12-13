@@ -3,6 +3,8 @@
 	import { page } from '$app/state';
 	import ThemeMenu from '$lib/components/ThemeMenu.svelte';
 	import { themeState } from '$lib/theme.svelte';
+	import CircleArrowUp from '@lucide/svelte/icons/circle-arrow-up';
+	import { api } from '$lib/api';
 	import Box from '@lucide/svelte/icons/box';
 	import LayoutTemplate from '@lucide/svelte/icons/layout-template';
 	import Settings from '@lucide/svelte/icons/settings';
@@ -10,6 +12,22 @@
 	let { children } = $props();
 
 	$effect(() => themeState.init());
+
+	let updateAvailable = $state(false);
+
+	/** The server decides when to look; this only asks what it found, now and every half hour. */
+	$effect(() => {
+		const refresh = () =>
+			api
+				.getUpdateStatus()
+				.then((status) => (updateAvailable = status.lastCheck?.updateAvailable === true))
+				.catch(() => (updateAvailable = false));
+
+		refresh();
+		const timer = setInterval(refresh, 30 * 60 * 1000);
+
+		return () => clearInterval(timer);
+	});
 
 	const pathname = $derived(page.url.pathname);
 	const onWorkspaces = $derived(pathname === '/' || pathname.startsWith('/workspaces'));
@@ -44,6 +62,11 @@
 		</nav>
 
 		<div class="flex items-center justify-end gap-2">
+			{#if updateAvailable}
+				<a href="/settings#updates" class="btn-icon preset-filled-success-500" aria-label="Update available" title="Update available">
+					<CircleArrowUp class="size-5" />
+				</a>
+			{/if}
 			<ThemeMenu />
 			<a
 				href="/settings"

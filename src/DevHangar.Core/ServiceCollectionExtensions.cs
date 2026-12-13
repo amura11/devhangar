@@ -12,6 +12,7 @@ using DevHangar.Core.Settings;
 using DevHangar.Core.Stats;
 using DevHangar.Core.Status;
 using DevHangar.Core.Templates;
+using DevHangar.Core.Updates;
 using DevHangar.Core.Workspaces;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +38,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IStatsSubscriptions, StatsSubscriptions>();
         services.AddSingleton<IdlePolicy>();
         services.AddHttpClient<ICatalogSource, HttpCatalogSource>();
+        services.AddHttpClient<IRegistryClient, HttpRegistryClient>();
+        services.AddSingleton<UpdateCache>();
+        services.AddSingleton<ISelfUpdateHost, DockerSelfUpdateHost>();
         services.AddSingleton<IProcessRunner, ProcessRunner>();
         services.AddSingleton<IContainerEngine, DockerEngine>();
         services.AddSingleton<IOperationScheduler, OperationScheduler>();
@@ -60,6 +64,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IDiskService, DiskService>();
         services.AddScoped<IConfigBackupService, ConfigBackupService>();
+        services.AddScoped<IUpdateService, UpdateService>();
+        services.AddScoped<UpdateAutomation>();
         services.AddScoped<IdleStopper>();
         services.AddScoped<AutoStarter>();
         services.AddScoped<StatsPublisher>();
@@ -75,6 +81,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<IdleStopService>();
         services.AddHostedService<StatsService>();
         services.AddHostedService<ConfigBackupScheduler>();
+        services.AddHostedService<UpdateCheckService>();
 
         return services;
     }

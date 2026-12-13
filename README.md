@@ -39,3 +39,9 @@ The dev container runs its own Docker daemon, so containers created while develo
 cp .env.example .env   # fill in DOCKER_GID, data dir, agent socket
 docker compose up -d --build
 ```
+
+## Updating
+
+DevHangar can update itself. **Settings → Updates** shows the running version, checks the registry for a newer image of the tag you run, and replaces the container for you when you click **Update now**. It backs up the database first and rolls back automatically if the new version does not become healthy. Checking only notifies; automatic installs are off unless you turn them on and pick a time window. Details in [docs/DESIGN.md §13.4](docs/DESIGN.md).
+
+Images are published by CI to `ghcr.io/<owner>/devhangar` and `ghcr.io/<owner>/devhangar-updater`. Set `DEVHANGAR_IMAGE` in `.env` to use a different image, or `DEVHANGAR_UPDATER_IMAGE` on the container if the updater lives under another name.

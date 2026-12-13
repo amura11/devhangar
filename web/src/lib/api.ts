@@ -4,6 +4,8 @@ import type {
 	ComposeService,
 	DiskUsageEntry,
 	PortView,
+	UpdateSettings,
+	UpdateStatus,
 	UpdateWorkspaceOptionsRequest,
 	CreateCredentialRequest,
 	Credential,
@@ -97,6 +99,17 @@ export const api = {
 		}),
 
 	getPorts: (slug: string) => request<PortView[]>(`/api/workspaces/${slug}/ports`),
+
+	getUpdateStatus: () => request<UpdateStatus>('/api/update'),
+
+	checkForUpdate: () => request<UpdateStatus>('/api/update/check', { method: 'POST' }),
+
+	startUpdate: () => request<void>('/api/update/start', { method: 'POST' }),
+
+	getUpdateSettings: () => request<UpdateSettings>('/api/update/settings'),
+
+	saveUpdateSettings: (settings: UpdateSettings) =>
+		request<UpdateSettings>('/api/update/settings', { method: 'PUT', body: JSON.stringify(settings) }),
 
 	getServices: (slug: string) => request<ComposeService[]>(`/api/workspaces/${slug}/services`),
 

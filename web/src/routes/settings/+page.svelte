@@ -4,6 +4,7 @@
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Save from '@lucide/svelte/icons/save';
 	import Trash from '@lucide/svelte/icons/trash';
+	import UpdatesPanel from '$lib/components/UpdatesPanel.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import { api } from '$lib/api';
 	import type { Credential, DiskUsageEntry, SystemCheck, SystemStatus } from '$lib/types';
@@ -212,6 +213,8 @@
 
 		<button class="btn preset-filled-primary-500" type="submit"><Save class="size-4" />Save</button>
 	</form>
+
+	<UpdatesPanel />
 
 	<section class="card preset-filled-surface-100-900 space-y-4 p-6">
 		<h2 class="h5">Git credentials</h2>

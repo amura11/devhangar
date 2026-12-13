@@ -1,3 +1,4 @@
+using DevHangar.Core;
 using DevHangar.Core.Checks;
 using DevHangar.Core.Status;
 
@@ -7,7 +8,7 @@ public static class SystemEndpoints
 {
     public static void MapSystemEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
+        app.MapGet("/api/health", (DevHangarOptions options) => Results.Ok(new { status = "ok", version = options.Version }));
         app.MapGet("/api/system", GetStatusAsync);
         app.MapGet("/api/system/checks", RunChecksAsync);
     }

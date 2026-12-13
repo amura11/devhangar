@@ -48,6 +48,12 @@ tasks:
       - task: build:backend
       - task: build:frontend
 
+  build:images:
+    desc: Build the app and updater images locally (tagged devhangar:local and devhangar-updater:local)
+    cmds:
+      - docker build -f docker/Dockerfile -t devhangar:local .
+      - docker build -f docker/Dockerfile.updater -t devhangar-updater:local .
+
   run:backend:
     desc: Run the API on http://localhost:8080 (needs DEVHANGAR_DATA_DIR, an absolute path)
     cmds:

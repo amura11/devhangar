@@ -1,10 +1,12 @@
 # Example deployment. All host-specific values come from .env (see README).
 services:
   devhangar:
+    # Published by CI. DevHangar can update itself to a newer image of this tag from Settings.
+    image: ${DEVHANGAR_IMAGE:-ghcr.io/amura11/devhangar:latest}
+    # `docker compose build` builds from source instead.
     build:
       context: .
       dockerfile: docker/Dockerfile
-    image: devhangar:local
     restart: unless-stopped
     user: "${DEVHANGAR_UID:-1000}:${DOCKER_GID:?set DOCKER_GID to the host docker group id}"
     ports:
@@ -12,6 +14,7 @@ services:
     environment:
       DEVHANGAR_DATA_DIR: ${DEVHANGAR_DATA_DIR:?set DEVHANGAR_DATA_DIR}
       DEVHANGAR_SSH_AUTH_SOCK: /ssh-agent.sock
+      DEVHANGAR_UPDATER_IMAGE: ${DEVHANGAR_UPDATER_IMAGE:-}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       # Same-path rule: identical path inside and outside (docs/DESIGN.md §5.2)

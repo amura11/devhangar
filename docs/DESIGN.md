@@ -403,6 +403,26 @@ All host-specific values (data path, socket paths, UID/GID) are compose variable
 - **Primary host (Intel T2 Mac Mini, Arch):** needs Docker Engine, the Buildx plugin, `sshd`, and a systemd user ssh-agent with lingering enabled. T2-specific kernel and driver setup has no effect on DevHangar.
 - **Other engines:** Podman's Docker-compatible socket *may* work, but it is not a target and is not tested. Treat it as a future check.
 
+### 13.4 Self-update
+
+A container cannot replace itself: stopping its own container kills the process doing the work. So DevHangar hands the job to a short-lived **updater** container, published as its own image (`ghcr.io/<owner>/devhangar-updater`) next to the app image.
+
+**Check.** DevHangar asks the registry (the v2 API, anonymous pull token for public images) which digest the running tag points to, and compares it with the digest of the image it is running. No image is downloaded. Checking is on by default and only **notifies**: a badge in the header and a panel in Settings. It never changes anything on its own.
+
+**Update (a button, or opt-in automatic).**
+1. Refuse if a workspace operation is running or an update is already in progress.
+2. Back up `devhangar.db` (`VACUUM INTO`, newest five kept in `DATA_DIR/backups`).
+3. Pull the updater image and start it with the Docker socket and the data directory mounted. It removes itself when done.
+4. The updater pulls the app image, renames the old container to `<name>-previous`, stops it, and creates a new container with the same name. The new container is built from the old one's settings (mounts, ports, environment, restart policy, networks, labels), minus anything that only came from the old image, so the new image's own defaults apply.
+5. It waits for the new container's `HEALTHCHECK` to pass. **Healthy:** the old container is removed. **Unhealthy, or it fails to start:** the new one is removed, the old one is renamed back and started, and the result is `RolledBack`.
+6. The outcome is written to `DATA_DIR/updates/last-update.json` (and `.log`), which the new instance shows in Settings.
+
+Workspaces are separate containers and are not touched. Compose still manages the container's labels, so `docker compose up -d` keeps working; at worst it recreates the container once onto the image that is already there.
+
+**Automatic updates** are off by default. When on, they install only inside a configured window (container-local time), only while no operation is running, and **at most once per image digest**, so a version that gets rolled back is not retried in a loop.
+
+**Limits.** Public registry images only (a private image shows "could not check"). A rollback cannot undo a database migration the new version already ran, which is what the backup is for. Pin a version tag (`:1.4`) to follow only that line.
+
 ## 14. DevHangar's Own Dev Environment
 
 The DevHangar repo has its own `.devcontainer/`:
@@ -463,6 +483,7 @@ devhangar/
 | **M3** | Credentials & polish | PATs with Data Protection, known_hosts TOFU, git status indicators, pull, rebuild with no cache, reconciler, startup self-checks. | Day-to-day use needs no CLI at all. |
 | **M4** | Nice-to-haves | Idle auto-stop (§5.5), auto-start on boot, **Config Store remote + push for backup**, Features picker, official template import, stats, disk usage and prune, ports list, browser terminal (xterm.js + exec), duplicate workspace. | Whichever ones you want most. |
 | **M5** | Docker Compose devcontainers | Support `dockerComposeFile` configs: lifecycle across several containers, naming and labels for each service, stopping and deleting the whole compose project, and showing the services in the UI. | A compose-based repo (app + DB) works end to end. |
+| **M6** | Self-update | Release images published to GHCR by CI (app and updater), update check and notification, one-click update through the updater helper with health check and rollback, opt-in automatic updates (§13.4). | Click Update in Settings and DevHangar comes back on the new image; a broken image rolls back by itself. |
 | **Later** | Ideas | Git worktrees (several branches per clone), auth middleware, Podman check, configurable auto-stop policies, code-server in the browser. | — |
 
 ## 16. Decisions Log

@@ -12,4 +12,14 @@ public class DevHangarOptions
     public string DockerHost { get; set; } = "unix:///var/run/docker.sock";
 
     public string DevcontainerCli { get; set; } = "devcontainer";
+
+    /// <summary>
+    /// The version baked into the image at build time. "dev" when running from source.
+    /// </summary>
+    public string Version { get; set; } = "dev";
+
+    /// <summary>
+    /// The updater helper's image. Null derives it from DevHangar's own image name by adding "-updater".
+    /// </summary>
+    public string? UpdaterImage { get; set; }
 }

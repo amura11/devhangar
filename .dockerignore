@@ -1,0 +1,11 @@
+**/bin
+**/obj
+**/node_modules
+web/build
+web/.svelte-kit
+.git
+.github
+.devcontainer
+tests
+docs
+*.md

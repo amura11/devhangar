@@ -212,3 +212,34 @@ export interface ComposeService {
 	image: string;
 	isPrimary: boolean;
 }
+
+export interface UpdateCheck {
+	checkedAt: string;
+	updateAvailable: boolean | null;
+	latestDigest: string | null;
+	error: string | null;
+}
+
+export interface UpdateOutcome {
+	state: 'Succeeded' | 'UpToDate' | 'RolledBack' | 'Failed';
+	message: string;
+	image: string;
+	finishedAt: string;
+}
+
+export interface UpdateStatus {
+	version: string;
+	image: string | null;
+	canSelfUpdate: boolean;
+	reason: string | null;
+	inProgress: boolean;
+	lastCheck: UpdateCheck | null;
+	lastUpdate: UpdateOutcome | null;
+}
+
+export interface UpdateSettings {
+	checkEnabled: boolean;
+	autoUpdateEnabled: boolean;
+	windowStartHour: number;
+	windowEndHour: number;
+}

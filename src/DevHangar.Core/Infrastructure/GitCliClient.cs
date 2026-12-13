@@ -108,7 +108,7 @@ public sealed class GitCliClient(IProcessRunner processRunner, DevHangarOptions 
         CancellationToken cancellationToken)
     {
         using var askPass = auth is null ? null : AskPassScript.Create(Path.Combine(options.DataDir, "tmp"));
-        var environment = BuildEnvironment(auth, askPass);
+        var environment = GitProcessEnvironment.Build(options, auth, askPass);
         var request = new ProcessRequest("git", arguments, workingDirectory, environment);
 
         var result = await processRunner.RunAsync(request, log, cancellationToken);
@@ -117,34 +117,5 @@ public sealed class GitCliClient(IProcessRunner processRunner, DevHangarOptions 
         {
             throw new DevHangarException($"{description} failed (exit code {result.ExitCode}).");
         }
-    }
-
-    private Dictionary<string, string> BuildEnvironment(GitAuth? auth, AskPassScript? askPass)
-    {
-        var knownHostsPath = Path.Combine(options.DataDir, "ssh", "known_hosts");
-        Directory.CreateDirectory(Path.GetDirectoryName(knownHostsPath)!);
-
-        // Host keys are confirmed by the user in the UI first (trust on first use), so unknown hosts are refused here.
-        var sshCommand = $"ssh -o UserKnownHostsFile=\"{knownHostsPath}\" -o StrictHostKeyChecking=yes -o BatchMode=yes";
-
-        var environment = new Dictionary<string, string>
-        {
-            ["GIT_SSH_COMMAND"] = sshCommand,
-            ["GIT_TERMINAL_PROMPT"] = "0",
-        };
-
-        if (!string.IsNullOrEmpty(options.SshAuthSock))
-        {
-            environment["SSH_AUTH_SOCK"] = options.SshAuthSock;
-        }
-
-        if (auth is not null && askPass is not null)
-        {
-            environment["GIT_ASKPASS"] = askPass.Path;
-            environment[AskPassScript.UsernameVariable] = auth.Username;
-            environment[AskPassScript.TokenVariable] = auth.Token;
-        }
-
-        return environment;
     }
 }

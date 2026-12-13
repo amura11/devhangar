@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using DevHangar.Core.Abstractions;
 using DevHangar.Core.Domain;
 using DevHangar.Core.Git;
+using DevHangar.Core.Workspaces;
 using Microsoft.Extensions.Logging;
 
 namespace DevHangar.Core.Operations;
@@ -16,6 +17,7 @@ public sealed class OperationRunner(
     IConfigStore configStore,
     IGitClient git,
     IGitAuthProvider gitAuth,
+    IGitIdentityApplier identityApplier,
     IDevcontainerCli devcontainer,
     IContainerEngine containers,
     IOperationEvents events,
@@ -91,7 +93,7 @@ public sealed class OperationRunner(
             OperationKind.Start => BringUpAsync(workspace, log, removeExisting: false, noCache: false, cancellationToken),
             OperationKind.Rebuild => BringUpAsync(workspace, log, removeExisting: true, operation.NoCache, cancellationToken),
             OperationKind.Pull => PullAsync(workspace, log, cancellationToken),
-            OperationKind.Stop => StopAsync(workspace, log, cancellationToken),
+            OperationKind.Stop => StopAsync(workspace, operation, log, cancellationToken),
             OperationKind.Delete => DeleteAsync(workspace, operation, log, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(operation), operation.Kind, null),
         };
@@ -174,6 +176,7 @@ public sealed class OperationRunner(
         workspace.RemoteWorkspaceFolder = result.RemoteWorkspaceFolder;
         workspace.LastStartedAt = timeProvider.GetUtcNow();
 
+        await identityApplier.ApplyAsync(workspace, configPath, log, cancellationToken);
         await SetStatusAsync(workspace, WorkspaceStatus.Running, null);
     }
 
@@ -215,7 +218,7 @@ public sealed class OperationRunner(
         await git.PullFastForwardAsync(repoDirectory, auth, log, cancellationToken);
     }
 
-    private async Task StopAsync(Workspace workspace, ILogSink log, CancellationToken cancellationToken)
+    private async Task StopAsync(Workspace workspace, Operation operation, ILogSink log, CancellationToken cancellationToken)
     {
         var container = await containers.FindWorkspaceContainerAsync(workspace.Id, cancellationToken);
 
@@ -225,7 +228,7 @@ public sealed class OperationRunner(
             await containers.StopAsync(container.Id, cancellationToken);
         }
 
-        await SetStatusAsync(workspace, WorkspaceStatus.Stopped, null);
+        await SetStatusAsync(workspace, WorkspaceStatus.Stopped, operation.Reason);
     }
 
     private async Task DeleteAsync(Workspace workspace, Operation operation, ILogSink log, CancellationToken cancellationToken)

@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import ConfigEditor from '$lib/components/ConfigEditor.svelte';
+	import FeaturesPicker from '$lib/components/FeaturesPicker.svelte';
 	import HistoryPanel from '$lib/components/HistoryPanel.svelte';
 	import type { Template } from '$lib/types';
 
@@ -65,6 +66,7 @@
 				<input class="input" bind:value={description} />
 			</label>
 
+			<FeaturesPicker bind:value={content} />
 			<ConfigEditor bind:value={content} />
 
 			{#if message}

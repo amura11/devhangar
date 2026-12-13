@@ -65,4 +65,23 @@ public sealed class FakeContainerEngine : IContainerEngine
     {
         return Task.FromResult("fake");
     }
+
+    public ContainerUsage Usage { get; set; } = new(0, 0, 0, 0);
+
+    public ContainerDetails Details { get; set; } = new(new Dictionary<string, string>(), []);
+
+    public Task<ContainerUsage> GetUsageAsync(string containerId, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(Usage);
+    }
+
+    public Task<ContainerDetails> InspectAsync(string containerId, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(Details);
+    }
+
+    public Task<ITerminalSession> OpenTerminalAsync(string containerId, string? user, string? workingDirectory, int columns, int rows, CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException();
+    }
 }

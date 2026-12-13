@@ -70,6 +70,60 @@ public sealed class DevcontainerCliClient(IProcessRunner processRunner, DevHanga
         return lines.Length == 0 ? "The configuration is not valid." : lines[^1];
     }
 
+    public async Task ExecAsync(DevcontainerExecRequest request, ILogSink log, CancellationToken cancellationToken)
+    {
+        var arguments = new List<string>
+        {
+            "exec",
+            "--workspace-folder",
+            request.WorkspaceFolder,
+            "--id-label",
+            $"{Labels.Workspace}={request.WorkspaceId}",
+            "--id-label",
+            $"{Labels.Managed}=true",
+        };
+
+        if (request.ConfigPath is not null)
+        {
+            arguments.Add("--config");
+            arguments.Add(request.ConfigPath);
+        }
+
+        arguments.AddRange(request.Command);
+
+        var result = await processRunner.RunAsync(new ProcessRequest(options.DevcontainerCli, arguments, request.WorkspaceFolder), log, cancellationToken);
+
+        if (result.ExitCode != 0)
+        {
+            throw new DevHangarException($"The command exited with code {result.ExitCode}.");
+        }
+    }
+
+    public async Task<string> ApplyTemplateAsync(string templateId, string optionsJson, ILogSink log, CancellationToken cancellationToken)
+    {
+        var scratch = Path.Combine(Path.GetTempPath(), $"devhangar-template-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(scratch);
+
+        var arguments = new List<string>
+        {
+            "templates", "apply",
+            "--workspace-folder", scratch,
+            "--template-id", templateId,
+            "--template-args", optionsJson,
+        };
+
+        var result = await processRunner.RunAsync(new ProcessRequest(options.DevcontainerCli, arguments, scratch), log, cancellationToken);
+
+        if (result.ExitCode != 0)
+        {
+            Directory.Delete(scratch, recursive: true);
+
+            throw new DevHangarException($"Could not download the template (exit code {result.ExitCode}).");
+        }
+
+        return Path.Combine(scratch, ".devcontainer");
+    }
+
     public async Task<DevcontainerUpResult> UpAsync(DevcontainerUpRequest request, ILogSink log, CancellationToken cancellationToken)
     {
         var processRequest = new ProcessRequest(

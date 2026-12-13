@@ -3,6 +3,7 @@ using DevHangar.Core.Domain;
 using DevHangar.Core.Git;
 using DevHangar.Core.Operations;
 using DevHangar.Core.Tests.Fakes;
+using DevHangar.Core.Workspaces;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
@@ -30,6 +31,7 @@ public class OperationRunnerTests
             _configStore,
             _git,
             new GitAuthProvider(_credentials, new ReversingSecretProtector()),
+            new GitIdentityApplier(_devcontainer, new FakeSettingsStore(), _fileSystem),
             _devcontainer,
             _containers,
             _events,

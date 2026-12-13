@@ -5,14 +5,19 @@ namespace DevHangar.Core.Git;
 
 public sealed class GitAuthProvider(ICredentialStore credentials, ISecretProtector protector) : IGitAuthProvider
 {
-    public async Task<GitAuth?> GetAuthAsync(Workspace workspace, CancellationToken cancellationToken)
+    public Task<GitAuth?> GetAuthAsync(Workspace workspace, CancellationToken cancellationToken)
     {
-        if (workspace.CredentialId is null)
+        return GetAuthAsync(workspace.CredentialId, cancellationToken);
+    }
+
+    public async Task<GitAuth?> GetAuthAsync(Guid? credentialId, CancellationToken cancellationToken)
+    {
+        if (credentialId is null)
         {
             return null;
         }
 
-        var credential = await credentials.FindAsync(workspace.CredentialId.Value, cancellationToken);
+        var credential = await credentials.FindAsync(credentialId.Value, cancellationToken);
 
         if (credential is null || credential.Kind != CredentialKind.Token || credential.EncryptedSecret is null)
         {

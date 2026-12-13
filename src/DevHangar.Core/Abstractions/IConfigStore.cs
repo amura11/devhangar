@@ -27,6 +27,21 @@ public interface IConfigStore
 
     Task DeleteAsync(string directory, string message, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Copies an external directory (for example a downloaded official template) into the store and commits it.
+    /// </summary>
+    Task ImportDirectoryAsync(string sourceDirectory, string toDirectory, string message, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sets or clears the remote used for backup (design §6.5). Null removes it.
+    /// </summary>
+    Task SetRemoteAsync(string? remoteUrl, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Pushes the store to its remote. Does nothing and returns false when no remote is set.
+    /// </summary>
+    Task<bool> PushAsync(GitAuth? auth, ILogSink log, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<ConfigCommit>> GetHistoryAsync(string directory, CancellationToken cancellationToken);
 
     Task<ConfigVersion> GetVersionAsync(string directory, string sha, CancellationToken cancellationToken);

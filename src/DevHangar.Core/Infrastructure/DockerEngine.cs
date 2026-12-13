@@ -97,6 +97,54 @@ public sealed class DockerEngine(DevHangarOptions options) : IContainerEngine, I
         return version.Version;
     }
 
+    public async Task<ContainerUsage> GetUsageAsync(string containerId, CancellationToken cancellationToken)
+    {
+        var stats = await ReadStatsAsync(containerId, cancellationToken);
+        var execs = await CountRunningExecsAsync(containerId, cancellationToken);
+
+        var memory = (long)stats.MemoryStats.Usage;
+        var limit = (long)stats.MemoryStats.Limit;
+
+        return new ContainerUsage(CalculateCpuPercent(stats), memory, limit, execs);
+    }
+
+    public async Task<ContainerDetails> InspectAsync(string containerId, CancellationToken cancellationToken)
+    {
+        var inspected = await _client.Containers.InspectContainerAsync(containerId, cancellationToken);
+        var labels = inspected.Config.Labels ?? new Dictionary<string, string>();
+        var ports = ReadPorts(inspected);
+
+        return new ContainerDetails(new Dictionary<string, string>(labels), ports);
+    }
+
+    public async Task<ITerminalSession> OpenTerminalAsync(
+        string containerId,
+        string? user,
+        string? workingDirectory,
+        int columns,
+        int rows,
+        CancellationToken cancellationToken)
+    {
+        var parameters = new ContainerExecCreateParameters
+        {
+            AttachStdin = true,
+            AttachStdout = true,
+            AttachStderr = true,
+            Tty = true,
+            Cmd = ["/bin/sh", "-c", "command -v bash >/dev/null 2>&1 && exec bash -l || exec sh -l"],
+            User = user,
+            WorkingDir = workingDirectory,
+        };
+
+        var created = await _client.Exec.ExecCreateContainerAsync(containerId, parameters, cancellationToken);
+        var stream = await _client.Exec.StartAndAttachContainerExecAsync(created.ID, true, cancellationToken);
+        var session = new DockerTerminalSession(_client, created.ID, stream);
+
+        await session.ResizeAsync(columns, rows, cancellationToken);
+
+        return session;
+    }
+
     public async Task<IReadOnlyList<ManagedContainer>> ListManagedContainersAsync(CancellationToken cancellationToken)
     {
         var parameters = new ContainersListParameters
@@ -169,6 +217,78 @@ public sealed class DockerEngine(DevHangarOptions options) : IContainerEngine, I
     public void Dispose()
     {
         _client.Dispose();
+    }
+
+    private static double CalculateCpuPercent(ContainerStatsResponse stats)
+    {
+        var cpuDelta = (double)stats.CPUStats.CPUUsage.TotalUsage - stats.PreCPUStats.CPUUsage.TotalUsage;
+        var systemDelta = (double)stats.CPUStats.SystemUsage - stats.PreCPUStats.SystemUsage;
+
+        if (cpuDelta <= 0 || systemDelta <= 0)
+        {
+            return 0;
+        }
+
+        var cpuCount = stats.CPUStats.OnlineCPUs > 0 ? stats.CPUStats.OnlineCPUs : 1;
+
+        return cpuDelta / systemDelta * cpuCount * 100.0;
+    }
+
+    private async Task<ContainerStatsResponse> ReadStatsAsync(string containerId, CancellationToken cancellationToken)
+    {
+        var completion = new TaskCompletionSource<ContainerStatsResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var progress = new Progress<ContainerStatsResponse>(response => completion.TrySetResult(response));
+        var parameters = new ContainerStatsParameters { Stream = false };
+
+        await _client.Containers.GetContainerStatsAsync(containerId, parameters, progress, cancellationToken);
+
+        return await completion.Task.WaitAsync(cancellationToken);
+    }
+
+    private async Task<int> CountRunningExecsAsync(string containerId, CancellationToken cancellationToken)
+    {
+        var inspected = await _client.Containers.InspectContainerAsync(containerId, cancellationToken);
+        var running = 0;
+
+        foreach (var execId in inspected.ExecIDs ?? [])
+        {
+            var exec = await _client.Exec.InspectContainerExecAsync(execId, cancellationToken);
+
+            if (exec.Running)
+            {
+                running++;
+            }
+        }
+
+        return running;
+    }
+
+    private static List<ContainerPort> ReadPorts(ContainerInspectResponse inspected)
+    {
+        var ports = new List<ContainerPort>();
+        var bindings = inspected.NetworkSettings?.Ports;
+
+        foreach (var exposed in inspected.Config.ExposedPorts?.Keys ?? [])
+        {
+            var parts = exposed.Split('/');
+            var containerPort = int.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture);
+            var protocol = parts.Length > 1 ? parts[1] : "tcp";
+            var hostPort = ReadHostPort(bindings, exposed);
+
+            ports.Add(new ContainerPort(containerPort, protocol, hostPort));
+        }
+
+        return ports;
+    }
+
+    private static int? ReadHostPort(IDictionary<string, IList<PortBinding>>? bindings, string exposed)
+    {
+        if (bindings is null || !bindings.TryGetValue(exposed, out var list) || list is null || list.Count == 0)
+        {
+            return null;
+        }
+
+        return int.TryParse(list[0].HostPort, System.Globalization.CultureInfo.InvariantCulture, out var hostPort) ? hostPort : null;
     }
 
     private static Guid? ReadWorkspaceId(IDictionary<string, string>? labels)

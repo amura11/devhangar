@@ -29,6 +29,10 @@ export interface Workspace {
 	createdAt: string;
 	lastStartedAt: string | null;
 	lastOperationId: string | null;
+	autoStart: boolean;
+	idleStopMinutes: number | null;
+	gitUserName: string | null;
+	gitUserEmail: string | null;
 }
 
 export interface Operation {
@@ -51,6 +55,45 @@ export interface ConnectInfo {
 
 export interface AppSettings {
 	sshHostAlias: string | null;
+	defaultGitName: string | null;
+	defaultGitEmail: string | null;
+	idleStopEnabled: boolean;
+	idleStopMinutes: number;
+	configStoreRemoteUrl: string | null;
+	configStoreCredentialId: string | null;
+	configStorePushIntervalHours: number;
+}
+
+export interface CatalogItem {
+	id: string;
+	version: string;
+	name: string;
+	description: string;
+	documentationUrl: string | null;
+	optionsJson: string | null;
+}
+
+export interface DiskUsageEntry {
+	type: string;
+	totalCount: string;
+	active: string;
+	size: string;
+	reclaimable: string;
+}
+
+export interface PortView {
+	port: number;
+	protocol: string;
+	hostPort: number | null;
+	source: string;
+}
+
+export interface UpdateWorkspaceOptionsRequest {
+	displayName: string | null;
+	autoStart: boolean;
+	idleStopMinutes: number | null;
+	gitUserName: string | null;
+	gitUserEmail: string | null;
 }
 
 export interface SystemStatus {

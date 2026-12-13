@@ -16,6 +16,18 @@ public interface IContainerEngine
 
     Task RemoveAsync(string containerId, CancellationToken cancellationToken);
 
+    Task<ContainerUsage> GetUsageAsync(string containerId, CancellationToken cancellationToken);
+
+    Task<ContainerDetails> InspectAsync(string containerId, CancellationToken cancellationToken);
+
+    Task<ITerminalSession> OpenTerminalAsync(
+        string containerId,
+        string? user,
+        string? workingDirectory,
+        int columns,
+        int rows,
+        CancellationToken cancellationToken);
+
     Task<string> GetVersionAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ManagedContainer>> ListManagedContainersAsync(CancellationToken cancellationToken);

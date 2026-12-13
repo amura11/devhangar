@@ -14,6 +14,17 @@ public class Workspace
     /// <summary>The stored credential used for HTTPS clones and pulls. Null means the SSH agent or no auth.</summary>
     public Guid? CredentialId { get; set; }
 
+    /// <summary>Start this workspace when DevHangar starts (design §4.1 option).</summary>
+    public bool AutoStart { get; set; }
+
+    /// <summary>Null inherits the global idle setting. Zero means never auto-stop (design §8).</summary>
+    public int? IdleStopMinutes { get; set; }
+
+    /// <summary>Overrides the global git identity for this workspace (design §7.3).</summary>
+    public string? GitUserName { get; set; }
+
+    public string? GitUserEmail { get; set; }
+
     public ConfigSource ConfigSource { get; set; } = ConfigSource.Repo;
 
     /// <summary>Copy the Detached Config into the repo (git-excluded) so VS Code can rebuild it directly (design §6.2).</summary>

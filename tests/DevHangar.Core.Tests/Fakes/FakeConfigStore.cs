@@ -66,4 +66,30 @@ public sealed class FakeConfigStore : IConfigStore
 
         return Task.CompletedTask;
     }
+
+    public Collection<string?> Remotes { get; } = [];
+
+    public int PushCount { get; private set; }
+
+    public Task ImportDirectoryAsync(string sourceDirectory, string toDirectory, string message, CancellationToken cancellationToken)
+    {
+        Files[toDirectory] = "{ \"imported\": true }";
+        Commits.Add(message);
+
+        return Task.CompletedTask;
+    }
+
+    public Task SetRemoteAsync(string? remoteUrl, CancellationToken cancellationToken)
+    {
+        Remotes.Add(remoteUrl);
+
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> PushAsync(GitAuth? auth, ILogSink log, CancellationToken cancellationToken)
+    {
+        PushCount++;
+
+        return Task.FromResult(true);
+    }
 }

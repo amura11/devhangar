@@ -33,4 +33,13 @@ public sealed class FakeOperationEvents : IOperationEvents
     {
         return Task.CompletedTask;
     }
+
+    public Collection<Guid> StatsPublished { get; } = [];
+
+    public Task WorkspaceStatsAsync(Guid workspaceId, ContainerUsage usage)
+    {
+        StatsPublished.Add(workspaceId);
+
+        return Task.CompletedTask;
+    }
 }

@@ -24,6 +24,13 @@ public sealed class SignalROperationEvents(IHubContext<EventsHub> hub) : IOperat
         return group.SendAsync("OperationLog", operationId, line.Text, stream);
     }
 
+    public Task WorkspaceStatsAsync(Guid workspaceId, ContainerUsage usage)
+    {
+        var group = hub.Clients.Group(EventsHub.StatsGroupName(workspaceId));
+
+        return group.SendAsync("Stats", workspaceId, usage.CpuPercent, usage.MemoryBytes, usage.MemoryLimitBytes);
+    }
+
     public Task OperationFinishedAsync(Guid operationId, OperationState state)
     {
         return hub.Clients.All.SendAsync("OperationFinished", operationId, state.ToString());

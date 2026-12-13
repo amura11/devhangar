@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api } from '$lib/api';
 	import { starterConfig } from '$lib/config-schema';
+	import FeaturesPicker from './FeaturesPicker.svelte';
 	import ConfigEditor from '$lib/components/ConfigEditor.svelte';
 	import HistoryPanel from '$lib/components/HistoryPanel.svelte';
 	import type { Template, Workspace, WorkspaceConfig } from '$lib/types';
@@ -198,6 +199,7 @@
 		{#if isDetached}
 			<section class="card preset-filled-surface-100-900 space-y-3 p-4">
 				<h2 class="h5">devcontainer.json</h2>
+				<FeaturesPicker bind:value={editorText} />
 				<ConfigEditor bind:value={editorText} />
 
 				<div class="flex flex-wrap items-center gap-2">

@@ -16,6 +16,9 @@ public class Operation
     public string LogPath { get; set; } = "";
     public string? Summary { get; set; }
 
+    /// <summary>Why the operation was queued when it was not a user action, e.g. idle auto-stop.</summary>
+    public string? Reason { get; set; }
+
     /// <summary>Operation-specific input, e.g. keepFiles for Delete.</summary>
     public bool KeepFiles { get; set; }
 

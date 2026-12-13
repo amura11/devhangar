@@ -12,6 +12,7 @@ var options = ReadOptions(builder.Configuration);
 builder.Services.AddDevHangarCore(options);
 builder.Services.AddDevHangarData(Path.Combine(options.DataDir, "devhangar.db"));
 builder.Services.AddSingleton<IOperationEvents, SignalROperationEvents>();
+builder.Services.AddSingleton<TerminalSessions>();
 
 builder.Services.AddExceptionHandler<DevHangarExceptionHandler>();
 builder.Services.AddProblemDetails();
@@ -36,7 +37,10 @@ app.MapOperationEndpoints();
 app.MapSettingsEndpoints();
 app.MapCredentialEndpoints();
 app.MapHostKeyEndpoints();
+app.MapCatalogEndpoints();
+app.MapDiskEndpoints();
 app.MapHub<EventsHub>("/hubs/events");
+app.MapHub<TerminalHub>("/hubs/terminal");
 
 // The built SvelteKit app (web/build) is copied into wwwroot for production images.
 // In development the Vite dev server (port 5173) serves the UI and proxies /api and /hubs here.

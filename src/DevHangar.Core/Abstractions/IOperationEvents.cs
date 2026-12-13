@@ -13,5 +13,7 @@ public interface IOperationEvents
 
     Task OperationLogAsync(Guid operationId, LogLine line);
 
+    Task WorkspaceStatsAsync(Guid workspaceId, ContainerUsage usage);
+
     Task OperationFinishedAsync(Guid operationId, OperationState state);
 }

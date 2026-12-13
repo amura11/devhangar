@@ -92,6 +92,88 @@ public sealed partial class GitConfigStore(IProcessRunner processRunner, DevHang
         }
     }
 
+    public async Task ImportDirectoryAsync(string sourceDirectory, string toDirectory, string message, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+
+        try
+        {
+            var target = ResolveDirectory(toDirectory);
+
+            if (Directory.Exists(target))
+            {
+                Directory.Delete(target, recursive: true);
+            }
+
+            CopyDirectory(sourceDirectory, target);
+
+            await CommitDirectoryAsync(toDirectory, message, cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task SetRemoteAsync(string? remoteUrl, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+
+        try
+        {
+            var existing = await TryRunGitAsync(["remote", "get-url", "origin"], cancellationToken);
+            var hasRemote = existing.ExitCode == 0;
+
+            if (remoteUrl is null)
+            {
+                if (hasRemote)
+                {
+                    await RunGitAsync(["remote", "remove", "origin"], cancellationToken);
+                }
+
+                return;
+            }
+
+            var verb = hasRemote ? "set-url" : "add";
+
+            await RunGitAsync(["remote", verb, "origin", "--", remoteUrl], cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<bool> PushAsync(GitAuth? auth, ILogSink log, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+
+        try
+        {
+            var remote = await TryRunGitAsync(["remote", "get-url", "origin"], cancellationToken);
+
+            if (remote.ExitCode != 0)
+            {
+                return false;
+            }
+
+            using var askPass = auth is null ? null : AskPassScript.Create(Path.Combine(options.DataDir, "tmp"));
+            var environment = GitProcessEnvironment.Build(options, auth, askPass);
+            var result = await RunAsync(["push", "-u", "origin", "main"], log, cancellationToken, environment);
+
+            if (result.ExitCode != 0)
+            {
+                throw new DevHangarException($"git push failed (exit code {result.ExitCode}).");
+            }
+
+            return true;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task DeleteAsync(string directory, string message, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken);
@@ -264,7 +346,11 @@ public sealed partial class GitConfigStore(IProcessRunner processRunner, DevHang
         return RunAsync(arguments, new StringLogSink(), cancellationToken);
     }
 
-    private Task<ProcessResult> RunAsync(IReadOnlyList<string> arguments, ILogSink sink, CancellationToken cancellationToken)
+    private Task<ProcessResult> RunAsync(
+        IReadOnlyList<string> arguments,
+        ILogSink sink,
+        CancellationToken cancellationToken,
+        IReadOnlyDictionary<string, string>? environment = null)
     {
         List<string> full =
         [
@@ -275,7 +361,7 @@ public sealed partial class GitConfigStore(IProcessRunner processRunner, DevHang
             .. arguments,
         ];
 
-        return processRunner.RunAsync(new ProcessRequest("git", full), sink, cancellationToken);
+        return processRunner.RunAsync(new ProcessRequest("git", full, Environment: environment), sink, cancellationToken);
     }
 
     [GeneratedRegex("^[0-9a-f]{7,40}$")]

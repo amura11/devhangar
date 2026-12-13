@@ -8,7 +8,9 @@ public sealed class SameOriginMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context)
     {
-        if (IsStateChanging(context.Request) && !IsSameOrigin(context.Request))
+        var needsCheck = IsStateChanging(context.Request) || IsHubRequest(context.Request);
+
+        if (needsCheck && !IsSameOrigin(context.Request))
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
 
@@ -16,6 +18,14 @@ public sealed class SameOriginMiddleware(RequestDelegate next)
         }
 
         await next(context);
+    }
+
+    /// <summary>
+    /// A WebSocket handshake is a GET, so browsers would let any page open one. The hubs include a shell, so check them too.
+    /// </summary>
+    private static bool IsHubRequest(HttpRequest request)
+    {
+        return request.Path.StartsWithSegments("/hubs");
     }
 
     private static bool IsStateChanging(HttpRequest request)

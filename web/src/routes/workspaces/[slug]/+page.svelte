@@ -7,6 +7,10 @@
 	import GitIndicator from '$lib/components/GitIndicator.svelte';
 	import ConnectPanel from '$lib/components/ConnectPanel.svelte';
 	import LogViewer from '$lib/components/LogViewer.svelte';
+	import PortsPanel from '$lib/components/PortsPanel.svelte';
+	import StatsPanel from '$lib/components/StatsPanel.svelte';
+	import TerminalPanel from '$lib/components/TerminalPanel.svelte';
+	import WorkspaceOptions from '$lib/components/WorkspaceOptions.svelte';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 	import type { GitStatus, Operation, Workspace, WorkspaceAction, WorkspaceStatus } from '$lib/types';
 
@@ -19,7 +23,11 @@
 	let error = $state<string | null>(null);
 	let gitStatus = $state<GitStatus | null>(null);
 	let connection: EventConnection | null = null;
-	let tab = $state<'overview' | 'config'>('overview');
+	let tab = $state<'overview' | 'terminal' | 'config'>('overview');
+	let cpu = $state<number | null>(null);
+	let memory = $state<number | null>(null);
+	let memoryLimit = $state<number | null>(null);
+	let watchedId: string | null = null;
 
 	const hasDrift = $derived(workspace?.configSource === 'Detached' && workspace.repoHasConfig);
 	const busyStatuses: WorkspaceStatus[] = ['Creating', 'Cloning', 'Building', 'Deleting'];
@@ -29,6 +37,7 @@
 
 	async function refresh() {
 		workspace = await api.getWorkspace(slug);
+		await watchStats();
 		operations = await api.listOperations(workspace.id);
 		await loadGitStatus(false);
 	}
@@ -67,6 +76,7 @@
 
 		workspace.status = status as WorkspaceStatus;
 		workspace.statusMessage = message;
+		watchStats();
 	}
 
 	async function runAction(action: WorkspaceAction) {
@@ -78,6 +88,46 @@
 			await showOperationLog(started.operationId);
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Action failed';
+		}
+	}
+
+	function applyStats(workspaceId: string, cpuPercent: number, memoryBytes: number, limitBytes: number) {
+		if (workspace?.id === workspaceId) {
+			cpu = cpuPercent;
+			memory = memoryBytes;
+			memoryLimit = limitBytes;
+		}
+	}
+
+	async function watchStats() {
+		const id = workspace?.id ?? null;
+		const running = workspace?.status === 'Running';
+
+		if (watchedId && (watchedId !== id || !running)) {
+			await connection?.unsubscribeStats(watchedId);
+			watchedId = null;
+			cpu = null;
+			memory = null;
+		}
+
+		if (id && running && watchedId === null) {
+			await connection?.subscribeStats(id);
+			watchedId = id;
+		}
+	}
+
+	async function duplicate() {
+		const name = prompt('Name for the copy?', `${workspace?.displayName} copy`);
+
+		if (!name) {
+			return;
+		}
+
+		try {
+			const created = await api.duplicateWorkspace(slug, name);
+			await goto(`/workspaces/${created.workspace.slug}?operation=${created.operationId}`);
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Could not duplicate';
 		}
 	}
 
@@ -118,6 +168,7 @@
 		connection = await connectEvents({
 			onStatusChanged: applyStatus,
 			onOperationLog: appendLogLine,
+			onStats: applyStats,
 			onOperationFinished,
 			onWorkspaceDeleted: removeWhenDeleted
 		});
@@ -148,7 +199,10 @@
 			<h1 class="h3">{workspace.displayName}</h1>
 			<p class="text-sm opacity-70">{workspace.repoUrl}{workspace.branch ? ` @ ${workspace.branch}` : ''}</p>
 		</div>
-		<StatusBadge status={workspace.status} />
+		<div class="flex items-center gap-3">
+			<StatsPanel {cpu} {memory} limit={memoryLimit} />
+			<StatusBadge status={workspace.status} />
+		</div>
 	</div>
 
 	<div class="mb-4 flex items-center gap-2">
@@ -170,6 +224,7 @@
 		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('rebuild')}>Rebuild</button>
 		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('rebuild-no-cache')}>Rebuild (no cache)</button>
 		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('pull')}>Pull</button>
+		<button class="btn preset-tonal" disabled={isBusy} onclick={duplicate}>Duplicate</button>
 		<button class="btn preset-tonal-error" disabled={isBusy} onclick={deleteWorkspace}>Delete</button>
 	</div>
 
@@ -181,14 +236,27 @@
 
 	<div class="mb-4 flex gap-2 border-b border-surface-200-800">
 		<button class="btn btn-sm {tab === 'overview' ? 'preset-tonal' : ''}" onclick={() => (tab = 'overview')}>Overview</button>
+		<button class="btn btn-sm {tab === 'terminal' ? 'preset-tonal' : ''}" onclick={() => (tab = 'terminal')}>Terminal</button>
 		<button class="btn btn-sm {tab === 'config' ? 'preset-tonal' : ''}" onclick={() => (tab = 'config')}>Config</button>
 	</div>
 
-	{#if tab === 'config'}
+	{#if tab === 'terminal'}
+		{#if workspace.status === 'Running'}
+			<TerminalPanel {slug} />
+		{:else}
+			<p class="text-sm opacity-70">Start the workspace to open a terminal.</p>
+		{/if}
+	{:else if tab === 'config'}
 		<ConfigTab {workspace} onChanged={refresh} onStartRequested={startFromConfigTab} />
 	{:else}
 	<div class="grid gap-6 lg:grid-cols-[1fr_2fr]">
-		<ConnectPanel {slug} />
+		<div class="space-y-4">
+			<ConnectPanel {slug} />
+			<PortsPanel {slug} running={workspace.status === 'Running'} />
+			{#key workspace.id}
+				<WorkspaceOptions {workspace} onChanged={refresh} />
+			{/key}
+		</div>
 
 		<section class="space-y-3">
 			<div class="flex items-center justify-between gap-2">

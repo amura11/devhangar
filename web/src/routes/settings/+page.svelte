@@ -1,8 +1,17 @@
 <script lang="ts">
 	import { api } from '$lib/api';
-	import type { Credential, SystemCheck, SystemStatus } from '$lib/types';
+	import type { Credential, DiskUsageEntry, SystemCheck, SystemStatus } from '$lib/types';
 
 	let sshHostAlias = $state('');
+	let defaultGitName = $state('');
+	let defaultGitEmail = $state('');
+	let idleStopEnabled = $state(false);
+	let idleStopMinutes = $state(60);
+	let remoteUrl = $state('');
+	let remoteCredentialId = $state('');
+	let pushHours = $state(0);
+	let disk = $state<DiskUsageEntry[]>([]);
+	let diskMessage = $state<string | null>(null);
 	let system = $state<SystemStatus | null>(null);
 	let credentials = $state<Credential[]>([]);
 	let checks = $state<SystemCheck[]>([]);
@@ -17,6 +26,13 @@
 	async function load() {
 		const settings = await api.getSettings();
 		sshHostAlias = settings.sshHostAlias ?? '';
+		defaultGitName = settings.defaultGitName ?? '';
+		defaultGitEmail = settings.defaultGitEmail ?? '';
+		idleStopEnabled = settings.idleStopEnabled;
+		idleStopMinutes = settings.idleStopMinutes;
+		remoteUrl = settings.configStoreRemoteUrl ?? '';
+		remoteCredentialId = settings.configStoreCredentialId ?? '';
+		pushHours = settings.configStorePushIntervalHours;
 		system = await api.getSystem();
 		credentials = await api.listCredentials();
 	}
@@ -27,7 +43,16 @@
 		error = null;
 
 		try {
-			await api.saveSettings({ sshHostAlias });
+			await api.saveSettings({
+				sshHostAlias: sshHostAlias || null,
+				defaultGitName: defaultGitName || null,
+				defaultGitEmail: defaultGitEmail || null,
+				idleStopEnabled,
+				idleStopMinutes,
+				configStoreRemoteUrl: remoteUrl || null,
+				configStoreCredentialId: remoteCredentialId || null,
+				configStorePushIntervalHours: pushHours
+			});
 			message = 'Saved';
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Could not save';
@@ -62,6 +87,38 @@
 			credentials = await api.listCredentials();
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Could not delete the credential';
+		}
+	}
+
+	async function pushNow() {
+		message = null;
+		error = null;
+
+		try {
+			await api.pushConfigStore();
+			message = 'Pushed';
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Push failed';
+		}
+	}
+
+	async function loadDisk() {
+		try {
+			disk = await api.getDiskUsage();
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Could not read disk usage';
+		}
+	}
+
+	async function prune(target: 'BuildCache' | 'DanglingImages') {
+		diskMessage = null;
+
+		try {
+			const result = await api.prune(target);
+			diskMessage = result.summary;
+			await loadDisk();
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Prune failed';
 		}
 	}
 
@@ -106,6 +163,37 @@
 			</span>
 		</label>
 
+		<fieldset class="space-y-2">
+			<legend class="label-text">Default git identity (inside containers)</legend>
+			<input class="input" bind:value={defaultGitName} placeholder="Name" />
+			<input class="input" bind:value={defaultGitEmail} placeholder="Email" />
+			<span class="text-xs opacity-70">Each workspace can override this in its Options.</span>
+		</fieldset>
+
+		<fieldset class="space-y-2">
+			<legend class="label-text">Idle auto-stop</legend>
+			<label class="flex items-center gap-2 text-sm">
+				<input type="checkbox" class="checkbox" bind:checked={idleStopEnabled} />
+				Stop workspaces with no activity
+			</label>
+			<input class="input" type="number" min="1" bind:value={idleStopMinutes} />
+			<span class="text-xs opacity-70">Minutes with no running sessions and low CPU.</span>
+		</fieldset>
+
+		<fieldset class="space-y-2">
+			<legend class="label-text">Config Store backup</legend>
+			<input class="input" bind:value={remoteUrl} placeholder="Remote URL (empty = no backup)" />
+			<select class="select" bind:value={remoteCredentialId}>
+				<option value="">No credential (SSH)</option>
+				{#each credentials as credential (credential.id)}
+					<option value={credential.id}>{credential.label}</option>
+				{/each}
+			</select>
+			<input class="input" type="number" min="0" bind:value={pushHours} />
+			<span class="text-xs opacity-70">Push every N hours (0 = only when you press Push now).</span>
+			<button type="button" class="btn btn-sm preset-tonal" onclick={pushNow}>Push now</button>
+		</fieldset>
+
 		{#if message}
 			<p class="text-sm text-success-500">{message}</p>
 		{/if}
@@ -140,6 +228,30 @@
 			<input class="input" type="password" autocomplete="off" placeholder="Token" bind:value={credToken} required />
 			<button class="btn preset-filled-primary-500" type="submit">Add token</button>
 		</form>
+	</section>
+
+	<section class="card preset-filled-surface-100-900 space-y-3 p-6">
+		<div class="flex items-center justify-between">
+			<h2 class="h5">Docker disk usage</h2>
+			<button class="btn btn-sm preset-tonal" onclick={loadDisk}>Refresh</button>
+		</div>
+		{#if disk.length > 0}
+			<table class="table text-sm">
+				<thead><tr><th>Type</th><th>Count</th><th>Size</th><th>Reclaimable</th></tr></thead>
+				<tbody>
+					{#each disk as entry (entry.type)}
+						<tr><td>{entry.type}</td><td>{entry.totalCount}</td><td>{entry.size}</td><td>{entry.reclaimable}</td></tr>
+					{/each}
+				</tbody>
+			</table>
+			<div class="flex gap-2">
+				<button class="btn btn-sm preset-tonal-warning" onclick={() => prune('BuildCache')}>Prune build cache</button>
+				<button class="btn btn-sm preset-tonal-warning" onclick={() => prune('DanglingImages')}>Prune dangling images</button>
+			</div>
+		{/if}
+		{#if diskMessage}
+			<p class="text-xs opacity-80">{diskMessage}</p>
+		{/if}
 	</section>
 
 	<section class="card preset-filled-surface-100-900 space-y-3 p-6">

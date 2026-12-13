@@ -1,5 +1,9 @@
 import type {
 	AppSettings,
+	CatalogItem,
+	DiskUsageEntry,
+	PortView,
+	UpdateWorkspaceOptionsRequest,
 	CreateCredentialRequest,
 	Credential,
 	GitStatus,
@@ -81,6 +85,34 @@ export const api = {
 
 		return request<{ operationId: string }>(`/api/workspaces/${slug}/${path}`, { method: 'POST' });
 	},
+
+	updateWorkspaceOptions: (slug: string, body: UpdateWorkspaceOptionsRequest) =>
+		request<Workspace>(`/api/workspaces/${slug}`, { method: 'PATCH', body: JSON.stringify(body) }),
+
+	duplicateWorkspace: (slug: string, name: string | null) =>
+		request<{ workspace: Workspace; operationId: string }>(`/api/workspaces/${slug}/duplicate`, {
+			method: 'POST',
+			body: JSON.stringify({ name })
+		}),
+
+	getPorts: (slug: string) => request<PortView[]>(`/api/workspaces/${slug}/ports`),
+
+	listFeatures: () => request<CatalogItem[]>('/api/catalog/features'),
+
+	listOfficialTemplates: () => request<CatalogItem[]>('/api/catalog/templates'),
+
+	importOfficialTemplate: (id: string, optionsJson: string | null) =>
+		request<Template>('/api/catalog/templates/import', {
+			method: 'POST',
+			body: JSON.stringify({ id, optionsJson })
+		}),
+
+	getDiskUsage: () => request<DiskUsageEntry[]>('/api/disk'),
+
+	prune: (target: 'BuildCache' | 'DanglingImages') =>
+		request<{ summary: string }>('/api/disk/prune', { method: 'POST', body: JSON.stringify({ target }) }),
+
+	pushConfigStore: () => request<void>('/api/config-store/push', { method: 'POST' }),
 
 	getGitStatus: (slug: string, refresh = false) =>
 		request<GitStatus>(`/api/workspaces/${slug}/git?refresh=${refresh}`),

@@ -17,5 +17,16 @@ public interface IDevcontainerCli
     /// </summary>
     Task<ConfigValidation> ValidateConfigAsync(string content, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Runs a command inside the workspace's container as its remote user. Throws when the command fails.
+    /// </summary>
+    Task ExecAsync(DevcontainerExecRequest request, ILogSink log, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Downloads an official Template and applies it into a scratch folder, whose .devcontainer directory is returned.
+    /// The caller removes the scratch folder.
+    /// </summary>
+    Task<string> ApplyTemplateAsync(string templateId, string optionsJson, ILogSink log, CancellationToken cancellationToken);
+
     Task<DevcontainerUpResult> UpAsync(DevcontainerUpRequest request, ILogSink log, CancellationToken cancellationToken);
 }

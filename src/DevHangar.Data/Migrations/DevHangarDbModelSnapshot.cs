@@ -77,6 +77,9 @@ namespace DevHangar.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Reason")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("StartedAt")
                         .HasColumnType("TEXT");
 
@@ -155,6 +158,9 @@ namespace DevHangar.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("AutoStart")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Branch")
                         .HasColumnType("TEXT");
 
@@ -178,6 +184,15 @@ namespace DevHangar.Data.Migrations
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("GitUserEmail")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("GitUserName")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("IdleStopMinutes")
+                        .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("LastOperationId")
                         .HasColumnType("TEXT");

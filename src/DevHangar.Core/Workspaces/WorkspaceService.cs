@@ -64,7 +64,7 @@ public sealed class WorkspaceService(
         return new CreatedWorkspace(workspace, operation);
     }
 
-    public async Task<Operation> QueueActionAsync(string idOrSlug, WorkspaceAction action, CancellationToken cancellationToken)
+    public async Task<Operation> QueueActionAsync(string idOrSlug, WorkspaceAction action, CancellationToken cancellationToken, string? reason = null)
     {
         var workspace = await workspaces.RequireAsync(idOrSlug, cancellationToken);
 
@@ -75,6 +75,11 @@ public sealed class WorkspaceService(
 
         var kinds = KindsFor(action);
         var queued = kinds.Select(kind => CreateOperation(workspace, kind)).ToList();
+
+        foreach (var operation in queued)
+        {
+            operation.Reason = reason;
+        }
 
         if (action == WorkspaceAction.RebuildNoCache)
         {
@@ -110,6 +115,65 @@ public sealed class WorkspaceService(
         return operation;
     }
 
+    public async Task<Workspace> UpdateOptionsAsync(string idOrSlug, UpdateWorkspaceOptionsCommand command, CancellationToken cancellationToken)
+    {
+        var workspace = await workspaces.RequireAsync(idOrSlug, cancellationToken);
+
+        if (command.IdleStopMinutes is < 0)
+        {
+            throw DevHangarException.Invalid("Idle minutes cannot be negative.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(command.DisplayName))
+        {
+            workspace.DisplayName = command.DisplayName.Trim();
+        }
+
+        workspace.AutoStart = command.AutoStart;
+        workspace.IdleStopMinutes = command.IdleStopMinutes;
+        workspace.GitUserName = SingleLineOrNull(command.GitUserName);
+        workspace.GitUserEmail = SingleLineOrNull(command.GitUserEmail);
+
+        await workspaces.SaveAsync(cancellationToken);
+
+        return workspace;
+    }
+
+    public async Task<CreatedWorkspace> DuplicateAsync(string idOrSlug, string? newName, CancellationToken cancellationToken)
+    {
+        var source = await workspaces.RequireAsync(idOrSlug, cancellationToken);
+        var slug = await ChooseDuplicateSlugAsync(source, newName, cancellationToken);
+
+        var copy = new Workspace
+        {
+            Slug = slug,
+            DisplayName = string.IsNullOrWhiteSpace(newName) ? slug : newName.Trim(),
+            RepoUrl = source.RepoUrl,
+            Branch = source.Branch,
+            CredentialId = source.CredentialId,
+            AutoStart = source.AutoStart,
+            IdleStopMinutes = source.IdleStopMinutes,
+            GitUserName = source.GitUserName,
+            GitUserEmail = source.GitUserEmail,
+            ConfigSource = source.ConfigSource,
+            MaterializeDetached = source.MaterializeDetached,
+            TemplateId = source.TemplateId,
+            CreatedAt = timeProvider.GetUtcNow(),
+        };
+
+        await CopyDetachedConfigAsync(source, copy, cancellationToken);
+
+        var operation = CreateOperation(copy, OperationKind.Create);
+
+        workspaces.Add(copy);
+        operations.Add(operation);
+        await workspaces.SaveAsync(cancellationToken);
+
+        scheduler.Enqueue(operation.Id);
+
+        return new CreatedWorkspace(copy, operation);
+    }
+
     public async Task<ConnectInfo> GetConnectInfoAsync(string idOrSlug, CancellationToken cancellationToken)
     {
         var workspace = await workspaces.RequireAsync(idOrSlug, cancellationToken);
@@ -141,6 +205,56 @@ public sealed class WorkspaceService(
         {
             throw DevHangarException.Invalid($"The SSH host key of {check.Host} has not been confirmed yet.");
         }
+    }
+
+    private async Task<string> ChooseDuplicateSlugAsync(Workspace source, string? newName, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(newName))
+        {
+            return await MakeUniqueAsync(SlugGenerator.Normalize($"{source.Slug}-copy"), cancellationToken);
+        }
+
+        var requested = SlugGenerator.Normalize(newName);
+
+        if (await workspaces.SlugExistsAsync(requested, cancellationToken))
+        {
+            throw DevHangarException.Conflict($"A workspace named '{requested}' already exists.");
+        }
+
+        return requested;
+    }
+
+    private async Task CopyDetachedConfigAsync(Workspace source, Workspace copy, CancellationToken cancellationToken)
+    {
+        var existing = await configStore.ReadAsync(ConfigPaths.ForWorkspace(source.Slug), cancellationToken);
+
+        if (existing is null)
+        {
+            copy.ConfigSource = ConfigSource.Repo;
+
+            return;
+        }
+
+        var message = $"workspace({copy.Slug}): duplicate of {source.Slug}";
+
+        await configStore.CopyAsync(ConfigPaths.ForWorkspace(source.Slug), ConfigPaths.ForWorkspace(copy.Slug), message, cancellationToken);
+    }
+
+    private static string? SingleLineOrNull(string? text)
+    {
+        var trimmed = text?.Trim();
+
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return null;
+        }
+
+        if (trimmed.Contains('\n', StringComparison.Ordinal) || trimmed.Contains('\r', StringComparison.Ordinal))
+        {
+            throw DevHangarException.Invalid("Git identity must be a single line.");
+        }
+
+        return trimmed;
     }
 
     private WorkspaceView ToView(Workspace workspace)

@@ -12,6 +12,9 @@ public static class WorkspaceEndpoints
         group.MapGet("/", ListAsync);
         group.MapPost("/", CreateAsync);
         group.MapGet("/{idOrSlug}", GetAsync);
+        group.MapPatch("/{idOrSlug}", UpdateOptionsAsync);
+        group.MapPost("/{idOrSlug}/duplicate", DuplicateAsync);
+        group.MapGet("/{idOrSlug}/ports", GetPortsAsync);
         group.MapDelete("/{idOrSlug}", DeleteAsync);
         group.MapGet("/{idOrSlug}/connect", GetConnectInfoAsync);
         group.MapPost("/{idOrSlug}/start", (string idOrSlug, IWorkspaceService service, CancellationToken ct) => QueueAsync(idOrSlug, WorkspaceAction.Start, service, ct));
@@ -60,6 +63,44 @@ public static class WorkspaceEndpoints
         var operation = await service.QueueActionAsync(idOrSlug, action, cancellationToken);
 
         return Results.Accepted(value: new OperationAcceptedResponse(operation.Id));
+    }
+
+    private static async Task<IResult> UpdateOptionsAsync(
+        string idOrSlug,
+        UpdateWorkspaceOptionsRequest request,
+        IWorkspaceService service,
+        CancellationToken cancellationToken)
+    {
+        var command = new UpdateWorkspaceOptionsCommand(
+            request.DisplayName,
+            request.AutoStart,
+            request.IdleStopMinutes,
+            request.GitUserName,
+            request.GitUserEmail);
+
+        var workspace = await service.UpdateOptionsAsync(idOrSlug, command, cancellationToken);
+        var view = new WorkspaceView(workspace, RepoHasConfig: false);
+
+        return Results.Ok(view.ToDto());
+    }
+
+    private static async Task<IResult> DuplicateAsync(
+        string idOrSlug,
+        DuplicateWorkspaceRequest request,
+        IWorkspaceService service,
+        CancellationToken cancellationToken)
+    {
+        var created = await service.DuplicateAsync(idOrSlug, request.Name, cancellationToken);
+        var view = new WorkspaceView(created.Workspace, RepoHasConfig: false);
+
+        return Results.Created($"/api/workspaces/{created.Workspace.Slug}", new CreateWorkspaceResponse(view.ToDto(), created.Operation.Id));
+    }
+
+    private static async Task<IResult> GetPortsAsync(string idOrSlug, IWorkspaceRuntimeService service, CancellationToken cancellationToken)
+    {
+        var ports = await service.GetPortsAsync(idOrSlug, cancellationToken);
+
+        return Results.Ok(ports);
     }
 
     private static Task<IResult> RebuildAsync(

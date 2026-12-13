@@ -34,4 +34,21 @@ public sealed class FakeDevcontainerCli : IDevcontainerCli
 
         return Task.FromResult(new DevcontainerUpResult("container-1", "/workspaces/demo"));
     }
+
+    public Collection<DevcontainerExecRequest> ExecRequests { get; } = [];
+
+    public Task ExecAsync(DevcontainerExecRequest request, ILogSink log, CancellationToken cancellationToken)
+    {
+        ExecRequests.Add(request);
+
+        return Task.CompletedTask;
+    }
+
+    public Task<string> ApplyTemplateAsync(string templateId, string optionsJson, ILogSink log, CancellationToken cancellationToken)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), ".devcontainer");
+        Directory.CreateDirectory(directory);
+
+        return Task.FromResult(directory);
+    }
 }

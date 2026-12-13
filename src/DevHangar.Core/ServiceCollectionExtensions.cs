@@ -1,10 +1,15 @@
 using DevHangar.Core.Abstractions;
+using DevHangar.Core.Backup;
+using DevHangar.Core.Catalog;
 using DevHangar.Core.Checks;
 using DevHangar.Core.Credentials;
+using DevHangar.Core.Disk;
 using DevHangar.Core.Git;
+using DevHangar.Core.Idle;
 using DevHangar.Core.Infrastructure;
 using DevHangar.Core.Operations;
 using DevHangar.Core.Settings;
+using DevHangar.Core.Stats;
 using DevHangar.Core.Status;
 using DevHangar.Core.Templates;
 using DevHangar.Core.Workspaces;
@@ -29,6 +34,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
         services.AddSingleton<IDataDirectoryProbe, DataDirectoryProbe>();
         services.AddSingleton<IKnownHosts, KnownHostsFile>();
+        services.AddSingleton<IStatsSubscriptions, StatsSubscriptions>();
+        services.AddSingleton<IdlePolicy>();
+        services.AddHttpClient<ICatalogSource, HttpCatalogSource>();
         services.AddSingleton<IProcessRunner, ProcessRunner>();
         services.AddSingleton<IContainerEngine, DockerEngine>();
         services.AddSingleton<IOperationScheduler, OperationScheduler>();
@@ -47,6 +55,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IOperationService, OperationService>();
         services.AddScoped<ISettingsService, SettingsService>();
         services.AddScoped<ISystemService, SystemService>();
+        services.AddScoped<IWorkspaceRuntimeService, WorkspaceRuntimeService>();
+        services.AddScoped<IGitIdentityApplier, GitIdentityApplier>();
+        services.AddScoped<ICatalogService, CatalogService>();
+        services.AddScoped<IDiskService, DiskService>();
+        services.AddScoped<IConfigBackupService, ConfigBackupService>();
+        services.AddScoped<IdleStopper>();
+        services.AddScoped<AutoStarter>();
+        services.AddScoped<StatsPublisher>();
         services.AddScoped<IOperationRunner, OperationRunner>();
 
         services.AddScoped<WorkspaceStatusReconciler>();
@@ -55,6 +71,10 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<OperationDispatcher>();
         services.AddHostedService<ReconcilerService>();
         services.AddHostedService<StartupCheckService>();
+        services.AddHostedService<AutoStartService>();
+        services.AddHostedService<IdleStopService>();
+        services.AddHostedService<StatsService>();
+        services.AddHostedService<ConfigBackupScheduler>();
 
         return services;
     }

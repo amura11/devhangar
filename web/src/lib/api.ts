@@ -1,11 +1,17 @@
 import type {
 	AppSettings,
+	ConfigCommit,
+	ConfigVersion,
 	ConnectInfo,
 	CreateWorkspaceRequest,
 	Operation,
+	SaveTemplateRequest,
+	SetConfigSourceRequest,
 	SystemStatus,
+	Template,
 	Workspace,
-	WorkspaceAction
+	WorkspaceAction,
+	WorkspaceConfig
 } from './types';
 
 export class ApiError extends Error {
@@ -45,7 +51,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 		return (await response.text()) as T;
 	}
 
-	return (await response.json()) as T;
+	const body = await response.text();
+
+	if (body === '') {
+		return undefined as T;
+	}
+
+	return JSON.parse(body) as T;
 }
 
 export const api = {
@@ -82,5 +94,54 @@ export const api = {
 	saveSettings: (settings: AppSettings) =>
 		request<AppSettings>('/api/settings', { method: 'PUT', body: JSON.stringify(settings) }),
 
-	getSystem: () => request<SystemStatus>('/api/system')
+	getSystem: () => request<SystemStatus>('/api/system'),
+
+	getWorkspaceConfig: (slug: string) => request<WorkspaceConfig>(`/api/workspaces/${slug}/config`),
+
+	saveWorkspaceConfig: (slug: string, content: string) =>
+		request<void>(`/api/workspaces/${slug}/config`, {
+			method: 'PUT',
+			body: JSON.stringify({ content })
+		}),
+
+	setConfigSource: (slug: string, body: SetConfigSourceRequest) =>
+		request<void>(`/api/workspaces/${slug}/config/source`, {
+			method: 'PUT',
+			body: JSON.stringify(body)
+		}),
+
+	setMaterialize: (slug: string, materialize: boolean) =>
+		request<void>(`/api/workspaces/${slug}/config/materialize`, {
+			method: 'PUT',
+			body: JSON.stringify({ materialize })
+		}),
+
+	getWorkspaceConfigHistory: (slug: string) =>
+		request<ConfigCommit[]>(`/api/workspaces/${slug}/config/history`),
+
+	getWorkspaceConfigVersion: (slug: string, sha: string) =>
+		request<ConfigVersion>(`/api/workspaces/${slug}/config/history/${sha}`),
+
+	restoreWorkspaceConfig: (slug: string, sha: string) =>
+		request<void>(`/api/workspaces/${slug}/config/history/${sha}/restore`, { method: 'POST' }),
+
+	listTemplates: () => request<Template[]>('/api/templates'),
+
+	getTemplate: (id: string) => request<Template>(`/api/templates/${id}`),
+
+	createTemplate: (body: SaveTemplateRequest) =>
+		request<Template>('/api/templates', { method: 'POST', body: JSON.stringify(body) }),
+
+	updateTemplate: (id: string, body: SaveTemplateRequest) =>
+		request<Template>(`/api/templates/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+
+	deleteTemplate: (id: string) => request<void>(`/api/templates/${id}`, { method: 'DELETE' }),
+
+	getTemplateHistory: (id: string) => request<ConfigCommit[]>(`/api/templates/${id}/history`),
+
+	getTemplateVersion: (id: string, sha: string) =>
+		request<ConfigVersion>(`/api/templates/${id}/history/${sha}`),
+
+	restoreTemplate: (id: string, sha: string) =>
+		request<void>(`/api/templates/${id}/history/${sha}/restore`, { method: 'POST' })
 };

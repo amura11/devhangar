@@ -5,27 +5,27 @@ namespace DevHangar.Core.Workspaces;
 
 public sealed class WorkspaceService(
     IWorkspaceStore workspaces,
+    ITemplateStore templates,
+    IConfigStore configStore,
+    IDevcontainerCli devcontainer,
     IOperationStore operations,
     ISettingsStore settings,
     IWorkspaceFileSystem fileSystem,
     IOperationScheduler scheduler,
     TimeProvider timeProvider) : IWorkspaceService
 {
-    public Task<IReadOnlyList<Workspace>> ListAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<WorkspaceView>> ListAsync(CancellationToken cancellationToken)
     {
-        return workspaces.ListAsync(cancellationToken);
+        var all = await workspaces.ListAsync(cancellationToken);
+
+        return all.Select(ToView).ToList();
     }
 
-    public async Task<Workspace> GetAsync(string idOrSlug, CancellationToken cancellationToken)
+    public async Task<WorkspaceView> GetAsync(string idOrSlug, CancellationToken cancellationToken)
     {
-        var workspace = await workspaces.FindByIdOrSlugAsync(idOrSlug, cancellationToken);
+        var workspace = await workspaces.RequireAsync(idOrSlug, cancellationToken);
 
-        if (workspace is null)
-        {
-            throw DevHangarException.NotFound($"Workspace '{idOrSlug}' was not found.");
-        }
-
-        return workspace;
+        return ToView(workspace);
     }
 
     public async Task<CreatedWorkspace> CreateAsync(CreateWorkspaceCommand command, CancellationToken cancellationToken)
@@ -44,6 +44,8 @@ public sealed class WorkspaceService(
             CreatedAt = timeProvider.GetUtcNow(),
         };
 
+        await ApplyTemplateAsync(workspace, command.TemplateId, cancellationToken);
+
         var operation = CreateOperation(workspace, OperationKind.Create);
 
         workspaces.Add(workspace);
@@ -57,7 +59,7 @@ public sealed class WorkspaceService(
 
     public async Task<Operation> QueueActionAsync(string idOrSlug, WorkspaceAction action, CancellationToken cancellationToken)
     {
-        var workspace = await GetAsync(idOrSlug, cancellationToken);
+        var workspace = await workspaces.RequireAsync(idOrSlug, cancellationToken);
 
         if (workspace.Status == WorkspaceStatus.Deleting)
         {
@@ -84,7 +86,7 @@ public sealed class WorkspaceService(
 
     public async Task<Operation> QueueDeleteAsync(string idOrSlug, bool keepFiles, CancellationToken cancellationToken)
     {
-        var workspace = await GetAsync(idOrSlug, cancellationToken);
+        var workspace = await workspaces.RequireAsync(idOrSlug, cancellationToken);
         var operation = CreateOperation(workspace, OperationKind.Delete);
         operation.KeepFiles = keepFiles;
 
@@ -98,10 +100,40 @@ public sealed class WorkspaceService(
 
     public async Task<ConnectInfo> GetConnectInfoAsync(string idOrSlug, CancellationToken cancellationToken)
     {
-        var workspace = await GetAsync(idOrSlug, cancellationToken);
+        var workspace = await workspaces.RequireAsync(idOrSlug, cancellationToken);
         var sshHostAlias = await settings.GetAsync(Setting.SshHostAliasKey, cancellationToken);
 
         return ConnectInfoBuilder.Build(workspace, sshHostAlias);
+    }
+
+    private WorkspaceView ToView(Workspace workspace)
+    {
+        var repoDirectory = fileSystem.GetRepoDirectory(workspace.Slug);
+
+        return new WorkspaceView(workspace, devcontainer.HasRepoConfig(repoDirectory));
+    }
+
+    private async Task ApplyTemplateAsync(Workspace workspace, Guid? templateId, CancellationToken cancellationToken)
+    {
+        if (templateId is null)
+        {
+            return;
+        }
+
+        var template = await templates.FindByIdAsync(templateId.Value, cancellationToken);
+
+        if (template is null)
+        {
+            throw DevHangarException.NotFound("Template not found.");
+        }
+
+        var message = $"workspace({workspace.Slug}): create from template {template.Slug}";
+        var target = ConfigPaths.ForWorkspace(workspace.Slug);
+
+        await configStore.CopyAsync(ConfigPaths.ForTemplate(template.Slug), target, message, cancellationToken);
+
+        workspace.ConfigSource = ConfigSource.Detached;
+        workspace.TemplateId = template.Id;
     }
 
     private static OperationKind[] KindsFor(WorkspaceAction action)

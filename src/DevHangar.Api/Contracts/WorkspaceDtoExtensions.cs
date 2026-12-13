@@ -1,11 +1,13 @@
-using DevHangar.Core.Domain;
+using DevHangar.Core.Workspaces;
 
 namespace DevHangar.Api.Contracts;
 
 public static class WorkspaceDtoExtensions
 {
-    public static WorkspaceDto ToDto(this Workspace workspace)
+    public static WorkspaceDto ToDto(this WorkspaceView view)
     {
+        var workspace = view.Workspace;
+
         return new WorkspaceDto(
             workspace.Id,
             workspace.Slug,
@@ -13,6 +15,10 @@ public static class WorkspaceDtoExtensions
             workspace.RepoUrl,
             workspace.Branch,
             workspace.Status,
+            workspace.ConfigSource,
+            workspace.MaterializeDetached,
+            workspace.TemplateId,
+            view.RepoHasConfig,
             workspace.StatusMessage,
             workspace.ContainerName,
             workspace.CreatedAt,

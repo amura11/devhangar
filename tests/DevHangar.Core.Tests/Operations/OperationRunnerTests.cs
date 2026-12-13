@@ -11,6 +11,7 @@ public class OperationRunnerTests
     private readonly FakeWorkspaceStore _workspaces = new();
     private readonly FakeOperationStore _operations = new();
     private readonly FakeWorkspaceFileSystem _fileSystem = new();
+    private readonly FakeConfigStore _configStore = new();
     private readonly FakeGitClient _git = new();
     private readonly FakeDevcontainerCli _devcontainer = new();
     private readonly FakeContainerEngine _containers = new();
@@ -23,6 +24,7 @@ public class OperationRunnerTests
             _workspaces,
             _operations,
             _fileSystem,
+            _configStore,
             _git,
             _devcontainer,
             _containers,
@@ -57,16 +59,52 @@ public class OperationRunnerTests
     }
 
     [Fact]
-    public async Task Run_Create_WhenRepoHasNoDevcontainerConfig_FailsAndMarksWorkspaceError()
+    public async Task Run_Create_WhenRepoHasNoConfig_WaitsForAConfigInsteadOfFailing()
     {
         _devcontainer.RepoHasConfig = false;
         var operation = AddWorkspaceWithOperation(OperationKind.Create, out var workspace);
 
         await _runner.RunAsync(operation.Id, CancellationToken.None);
 
-        Assert.Equal(OperationState.Failed, operation.State);
-        Assert.Equal(WorkspaceStatus.Error, workspace.Status);
+        Assert.Equal(OperationState.Succeeded, operation.State);
+        Assert.Equal(WorkspaceStatus.NeedsConfig, workspace.Status);
         Assert.Empty(_devcontainer.UpRequests);
+    }
+
+    [Fact]
+    public async Task Run_Start_WithDetachedConfig_PassesTheConfigStorePathToTheCli()
+    {
+        var operation = AddWorkspaceWithOperation(OperationKind.Start, out var workspace);
+        workspace.ConfigSource = ConfigSource.Detached;
+
+        await _runner.RunAsync(operation.Id, CancellationToken.None);
+
+        var request = _devcontainer.UpRequests.Single();
+        Assert.Equal("/configs/workspaces/demo/devcontainer.json", request.ConfigPath);
+        Assert.Empty(_fileSystem.Materialized);
+    }
+
+    [Fact]
+    public async Task Run_Start_WithMaterializedDetachedConfig_CopiesConfigIntoRepoAndOmitsConfigPath()
+    {
+        var operation = AddWorkspaceWithOperation(OperationKind.Start, out var workspace);
+        workspace.ConfigSource = ConfigSource.Detached;
+        workspace.MaterializeDetached = true;
+
+        await _runner.RunAsync(operation.Id, CancellationToken.None);
+
+        Assert.Null(_devcontainer.UpRequests.Single().ConfigPath);
+        Assert.Equal(["demo"], _fileSystem.Materialized);
+    }
+
+    [Fact]
+    public async Task Run_Start_WithRepoConfig_OmitsConfigPath()
+    {
+        var operation = AddWorkspaceWithOperation(OperationKind.Start, out _);
+
+        await _runner.RunAsync(operation.Id, CancellationToken.None);
+
+        Assert.Null(_devcontainer.UpRequests.Single().ConfigPath);
     }
 
     [Fact]
@@ -113,6 +151,18 @@ public class OperationRunnerTests
         await _runner.RunAsync(operation.Id, CancellationToken.None);
 
         Assert.Equal(["demo"], _fileSystem.DeletedWorkspaces);
+    }
+
+    [Fact]
+    public async Task Run_Delete_RemovesTheDetachedConfigInACommit()
+    {
+        _configStore.Files["workspaces/demo"] = "{}";
+        var operation = AddWorkspaceWithOperation(OperationKind.Delete, out _);
+
+        await _runner.RunAsync(operation.Id, CancellationToken.None);
+
+        Assert.DoesNotContain("workspaces/demo", _configStore.Files.Keys);
+        Assert.Contains("workspace(demo): delete", _configStore.Commits);
     }
 
     private Operation AddWorkspaceWithOperation(OperationKind kind, out Workspace workspace)

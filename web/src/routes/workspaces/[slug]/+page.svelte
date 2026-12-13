@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import { connectEvents, type EventConnection } from '$lib/events';
+	import ConfigTab from '$lib/components/ConfigTab.svelte';
 	import ConnectPanel from '$lib/components/ConnectPanel.svelte';
 	import LogViewer from '$lib/components/LogViewer.svelte';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
@@ -16,7 +17,9 @@
 	let logLines = $state<string[]>([]);
 	let error = $state<string | null>(null);
 	let connection: EventConnection | null = null;
+	let tab = $state<'overview' | 'config'>('overview');
 
+	const hasDrift = $derived(workspace?.configSource === 'Detached' && workspace.repoHasConfig);
 	const busyStatuses: WorkspaceStatus[] = ['Creating', 'Cloning', 'Building', 'Deleting'];
 	const isBusy = $derived(workspace !== null && busyStatuses.includes(workspace.status));
 	const selectedOperation = $derived(operations.find((o) => o.id === selectedOperationId));
@@ -64,6 +67,11 @@
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Action failed';
 		}
+	}
+
+	async function startFromConfigTab() {
+		tab = 'overview';
+		await runAction('start');
 	}
 
 	async function deleteWorkspace() {
@@ -146,6 +154,20 @@
 		<button class="btn preset-tonal-error" disabled={isBusy} onclick={deleteWorkspace}>Delete</button>
 	</div>
 
+	{#if hasDrift}
+		<button class="mb-4 badge preset-filled-warning-500" onclick={() => (tab = 'config')}>
+			Repo now has its own devcontainer config — switch?
+		</button>
+	{/if}
+
+	<div class="mb-4 flex gap-2 border-b border-surface-200-800">
+		<button class="btn btn-sm {tab === 'overview' ? 'preset-tonal' : ''}" onclick={() => (tab = 'overview')}>Overview</button>
+		<button class="btn btn-sm {tab === 'config' ? 'preset-tonal' : ''}" onclick={() => (tab = 'config')}>Config</button>
+	</div>
+
+	{#if tab === 'config'}
+		<ConfigTab {workspace} onChanged={refresh} onStartRequested={startFromConfigTab} />
+	{:else}
 	<div class="grid gap-6 lg:grid-cols-[1fr_2fr]">
 		<ConnectPanel {slug} />
 
@@ -172,6 +194,7 @@
 			<LogViewer lines={logLines} />
 		</section>
 	</div>
+	{/if}
 {:else if error}
 	<p class="card preset-filled-error-500 p-4">{error}</p>
 {:else}

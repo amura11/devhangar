@@ -38,6 +38,20 @@ public sealed class LocalWorkspaceFileSystem(DevHangarOptions options) : IWorksp
         }
     }
 
+    public void MaterializeConfig(string slug, string sourceDirectory)
+    {
+        var repoDirectory = GetRepoDirectory(slug);
+        var target = Path.Combine(repoDirectory, ".devcontainer");
+
+        if (Directory.Exists(target))
+        {
+            Directory.Delete(target, recursive: true);
+        }
+
+        CopyDirectory(sourceDirectory, target);
+        ExcludeLocally(repoDirectory, ".devcontainer/");
+    }
+
     public string GetOperationLogPath(string slug, Guid operationId, DateTimeOffset queuedAt, string kind)
     {
         var fileName = $"{queuedAt:yyyyMMddHHmmss}-{kind.ToLowerInvariant()}-{operationId:N}.log";
@@ -69,5 +83,35 @@ public sealed class LocalWorkspaceFileSystem(DevHangarOptions options) : IWorksp
     private string GetWorkspaceDirectory(string slug)
     {
         return Path.Combine(options.DataDir, "workspaces", slug);
+    }
+
+    private static void CopyDirectory(string source, string target)
+    {
+        Directory.CreateDirectory(target);
+
+        foreach (var file in Directory.GetFiles(source))
+        {
+            File.Copy(file, Path.Combine(target, Path.GetFileName(file)), overwrite: true);
+        }
+
+        foreach (var subdirectory in Directory.GetDirectories(source))
+        {
+            CopyDirectory(subdirectory, Path.Combine(target, Path.GetFileName(subdirectory)));
+        }
+    }
+
+    private static void ExcludeLocally(string repoDirectory, string pattern)
+    {
+        var excludePath = Path.Combine(repoDirectory, ".git", "info", "exclude");
+        Directory.CreateDirectory(Path.GetDirectoryName(excludePath)!);
+
+        var existing = File.Exists(excludePath) ? File.ReadAllLines(excludePath) : [];
+
+        if (existing.Contains(pattern))
+        {
+            return;
+        }
+
+        File.AppendAllText(excludePath, $"{pattern}\n");
     }
 }

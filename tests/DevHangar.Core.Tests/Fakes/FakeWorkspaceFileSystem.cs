@@ -28,6 +28,13 @@ public sealed class FakeWorkspaceFileSystem : IWorkspaceFileSystem
         DeletedWorkspaces.Add(slug);
     }
 
+    public Collection<string> Materialized { get; } = [];
+
+    public void MaterializeConfig(string slug, string sourceDirectory)
+    {
+        Materialized.Add(slug);
+    }
+
     public string GetOperationLogPath(string slug, Guid operationId, DateTimeOffset queuedAt, string kind)
     {
         return $"/data/workspaces/{slug}/ops/{operationId}.log";

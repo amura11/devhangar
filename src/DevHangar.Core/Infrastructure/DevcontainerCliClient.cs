@@ -26,6 +26,50 @@ public sealed class DevcontainerCliClient(IProcessRunner processRunner, DevHanga
         return false;
     }
 
+    public string? ReadRepoConfig(string workspaceFolder)
+    {
+        foreach (var relativePath in RepoConfigPaths)
+        {
+            var fullPath = Path.Combine(workspaceFolder, relativePath);
+
+            if (File.Exists(fullPath))
+            {
+                return File.ReadAllText(fullPath);
+            }
+        }
+
+        return null;
+    }
+
+    public async Task<ConfigValidation> ValidateConfigAsync(string content, CancellationToken cancellationToken)
+    {
+        var scratch = Path.Combine(Path.GetTempPath(), $"devhangar-validate-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(scratch);
+
+        try
+        {
+            var configPath = Path.Combine(scratch, "devcontainer.json");
+            await File.WriteAllTextAsync(configPath, content, cancellationToken);
+
+            var arguments = new List<string> { "read-configuration", "--workspace-folder", scratch, "--config", configPath };
+            var sink = new StringLogSink();
+            var result = await processRunner.RunAsync(new ProcessRequest(options.DevcontainerCli, arguments, scratch), sink, cancellationToken);
+
+            return new ConfigValidation(result.ExitCode == 0, result.ExitCode == 0 ? null : LastMeaningfulLine(sink.ToString()));
+        }
+        finally
+        {
+            Directory.Delete(scratch, recursive: true);
+        }
+    }
+
+    private static string LastMeaningfulLine(string output)
+    {
+        var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        return lines.Length == 0 ? "The configuration is not valid." : lines[^1];
+    }
+
     public async Task<DevcontainerUpResult> UpAsync(DevcontainerUpRequest request, ILogSink log, CancellationToken cancellationToken)
     {
         var processRequest = new ProcessRequest(
@@ -56,6 +100,12 @@ public sealed class DevcontainerCliClient(IProcessRunner processRunner, DevHanga
             "--id-label",
             $"{Labels.Managed}=true",
         };
+
+        if (request.ConfigPath is not null)
+        {
+            arguments.Add("--config");
+            arguments.Add(request.ConfigPath);
+        }
 
         if (request.RemoveExistingContainer)
         {

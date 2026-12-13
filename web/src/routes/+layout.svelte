@@ -9,6 +9,7 @@
 		<a href="/" class="h4 font-bold">DevHangar</a>
 		<nav class="flex gap-4 text-sm">
 			<a href="/" class="anchor">Workspaces</a>
+			<a href="/templates" class="anchor">Templates</a>
 			<a href="/settings" class="anchor">Settings</a>
 		</nav>
 	</header>

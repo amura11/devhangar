@@ -75,6 +75,44 @@ namespace DevHangar.Data.Migrations
                     b.ToTable("Settings");
                 });
 
+            modelBuilder.Entity("DevHangar.Core.Domain.Template", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("Templates");
+                });
+
             modelBuilder.Entity("DevHangar.Core.Domain.Workspace", b =>
                 {
                     b.Property<Guid>("Id")
@@ -108,6 +146,9 @@ namespace DevHangar.Data.Migrations
                     b.Property<string>("LastStartedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("MaterializeDetached")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("RemoteWorkspaceFolder")
                         .HasColumnType("TEXT");
 
@@ -124,6 +165,9 @@ namespace DevHangar.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("StatusMessage")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("TemplateId")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");

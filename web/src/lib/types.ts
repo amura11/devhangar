@@ -1,6 +1,7 @@
 export type WorkspaceStatus =
 	| 'Creating'
 	| 'Cloning'
+	| 'NeedsConfig'
 	| 'Building'
 	| 'Running'
 	| 'Stopped'
@@ -9,6 +10,8 @@ export type WorkspaceStatus =
 
 export type OperationState = 'Queued' | 'Running' | 'Succeeded' | 'Failed' | 'Cancelled';
 
+export type ConfigSource = 'Repo' | 'Detached';
+
 export interface Workspace {
 	id: string;
 	slug: string;
@@ -16,6 +19,10 @@ export interface Workspace {
 	repoUrl: string;
 	branch: string | null;
 	status: WorkspaceStatus;
+	configSource: ConfigSource;
+	materializeDetached: boolean;
+	templateId: string | null;
+	repoHasConfig: boolean;
 	statusMessage: string | null;
 	containerName: string | null;
 	createdAt: string;
@@ -57,6 +64,52 @@ export interface CreateWorkspaceRequest {
 	repoUrl: string;
 	branch?: string;
 	name?: string;
+	templateId?: string;
 }
 
 export type WorkspaceAction = 'start' | 'stop' | 'restart' | 'rebuild';
+
+export interface WorkspaceConfig {
+	source: ConfigSource;
+	detachedContent: string | null;
+	repoContent: string | null;
+	materializeDetached: boolean;
+	templateId: string | null;
+}
+
+export interface SetConfigSourceRequest {
+	source: ConfigSource;
+	templateId?: string;
+	copyFromRepo?: boolean;
+	content?: string;
+}
+
+export interface Template {
+	id: string;
+	slug: string;
+	name: string;
+	description: string;
+	source: string;
+	createdAt: string;
+	updatedAt: string;
+	content: string | null;
+}
+
+export interface SaveTemplateRequest {
+	name: string;
+	description?: string;
+	content?: string;
+	fromWorkspace?: string;
+}
+
+export interface ConfigCommit {
+	sha: string;
+	message: string;
+	committedAt: string;
+}
+
+export interface ConfigVersion {
+	sha: string;
+	content: string;
+	diff: string;
+}

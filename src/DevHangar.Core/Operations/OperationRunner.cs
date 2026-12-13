@@ -12,6 +12,7 @@ public sealed class OperationRunner(
     IWorkspaceStore workspaces,
     IOperationStore operations,
     IWorkspaceFileSystem fileSystem,
+    IConfigStore configStore,
     IGitClient git,
     IDevcontainerCli devcontainer,
     IContainerEngine containers,
@@ -104,13 +105,27 @@ public sealed class OperationRunner(
             await CloneAsync(workspace, log, cancellationToken);
         }
 
-        WriteLine(log, LogChannel.Stdout, "→ Detecting devcontainer config");
-        var repoDirectory = fileSystem.GetRepoDirectory(workspace.Slug);
+        await DetectConfigAndBringUpAsync(workspace, log, cancellationToken);
+    }
 
-        if (!devcontainer.HasRepoConfig(repoDirectory))
+    private async Task DetectConfigAndBringUpAsync(Workspace workspace, ILogSink log, CancellationToken cancellationToken)
+    {
+        WriteLine(log, LogChannel.Stdout, "→ Detecting devcontainer config");
+
+        var repoDirectory = fileSystem.GetRepoDirectory(workspace.Slug);
+        var repoHasConfig = devcontainer.HasRepoConfig(repoDirectory);
+        var usesDetached = workspace.ConfigSource == ConfigSource.Detached;
+
+        if (usesDetached)
         {
-            throw new DevHangarException(
-                "This repo has no .devcontainer/devcontainer.json. Detached Configs, for repos without one, arrive in a later milestone.");
+            WriteLine(log, LogChannel.Stdout, "→ Using the Detached Config");
+        }
+        else if (!repoHasConfig)
+        {
+            WriteLine(log, LogChannel.Stdout, "→ The repo has no devcontainer config. Choose a Template or write one to continue.");
+            await SetStatusAsync(workspace, WorkspaceStatus.NeedsConfig, "Choose a devcontainer config to continue");
+
+            return;
         }
 
         await BringUpAsync(workspace, log, removeExisting: false, cancellationToken);
@@ -134,11 +149,14 @@ public sealed class OperationRunner(
         var action = removeExisting ? "Rebuilding" : "Building and starting";
         WriteLine(log, LogChannel.Stdout, $"→ {action} container");
 
+        var configPath = PrepareConfig(workspace, log);
+
         var request = new DevcontainerUpRequest(
             workspace.Id,
             fileSystem.GetRepoDirectory(workspace.Slug),
             removeExisting,
-            BuildWithoutCache: false);
+            BuildWithoutCache: false,
+            configPath);
 
         var result = await devcontainer.UpAsync(request, log, cancellationToken);
 
@@ -152,6 +170,29 @@ public sealed class OperationRunner(
         workspace.LastStartedAt = timeProvider.GetUtcNow();
 
         await SetStatusAsync(workspace, WorkspaceStatus.Running, null);
+    }
+
+    /// <summary>
+    /// Returns the --config path for a Detached Config, or null when the CLI should find the config in the repo.
+    /// </summary>
+    private string? PrepareConfig(Workspace workspace, ILogSink log)
+    {
+        if (workspace.ConfigSource != ConfigSource.Detached)
+        {
+            return null;
+        }
+
+        var directory = configStore.GetDirectoryPath(ConfigPaths.ForWorkspace(workspace.Slug));
+
+        if (workspace.MaterializeDetached)
+        {
+            WriteLine(log, LogChannel.Stdout, "→ Copying the Detached Config into .devcontainer (git-excluded)");
+            fileSystem.MaterializeConfig(workspace.Slug, directory);
+
+            return null;
+        }
+
+        return Path.Combine(directory, ConfigPaths.FileName);
     }
 
     private async Task StopAsync(Workspace workspace, ILogSink log, CancellationToken cancellationToken)
@@ -189,6 +230,11 @@ public sealed class OperationRunner(
             WriteLine(log, LogChannel.Stdout, "→ Deleting workspace files");
             fileSystem.DeleteWorkspace(workspace.Slug);
         }
+
+        await configStore.DeleteAsync(
+            ConfigPaths.ForWorkspace(workspace.Slug),
+            $"workspace({workspace.Slug}): delete",
+            CancellationToken.None);
 
         operations.RemoveForWorkspaceExcept(workspace.Id, operation.Id);
         workspaces.Remove(workspace);

@@ -8,6 +8,8 @@ namespace DevHangar.Core.Tests.Workspaces;
 public class WorkspaceServiceTests
 {
     private readonly FakeWorkspaceStore _workspaces = new();
+    private readonly FakeTemplateStore _templates = new();
+    private readonly FakeConfigStore _configStore = new();
     private readonly FakeOperationStore _operations = new();
     private readonly FakeOperationScheduler _scheduler = new();
     private readonly WorkspaceService _service;
@@ -16,6 +18,9 @@ public class WorkspaceServiceTests
     {
         _service = new WorkspaceService(
             _workspaces,
+            _templates,
+            _configStore,
+            new FakeDevcontainerCli(),
             _operations,
             new FakeSettingsStore(),
             new FakeWorkspaceFileSystem(),
@@ -80,6 +85,21 @@ public class WorkspaceServiceTests
 
         Assert.Equal(OperationKind.Start, last.Kind);
         Assert.Equal(2, _scheduler.Enqueued.Count);
+    }
+
+    [Fact]
+    public async Task Create_WithTemplate_CopiesTemplateIntoDetachedConfig()
+    {
+        var template = new Template { Slug = "node", Name = "Node" };
+        _templates.Items.Add(template);
+        _configStore.Files["templates/node"] = "{ \"image\": \"node\" }";
+        var command = new CreateWorkspaceCommand("https://example.com/o/r", null, null, template.Id);
+
+        var created = await _service.CreateAsync(command, CancellationToken.None);
+
+        Assert.Equal(ConfigSource.Detached, created.Workspace.ConfigSource);
+        Assert.Equal(template.Id, created.Workspace.TemplateId);
+        Assert.Contains("workspaces/o-r", _configStore.Files.Keys);
     }
 
     [Fact]

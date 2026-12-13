@@ -1,6 +1,6 @@
 namespace DevHangar.Core.Domain;
 
-public enum WorkspaceStatus { Creating, Cloning, Building, Running, Stopped, Error, Deleting }
+public enum WorkspaceStatus { Creating, Cloning, NeedsConfig, Building, Running, Stopped, Error, Deleting }
 
 public enum ConfigSource { Repo, Detached }
 
@@ -12,6 +12,12 @@ public class Workspace
     public string RepoUrl { get; set; } = "";
     public string? Branch { get; set; }
     public ConfigSource ConfigSource { get; set; } = ConfigSource.Repo;
+
+    /// <summary>Copy the Detached Config into the repo (git-excluded) so VS Code can rebuild it directly (design §6.2).</summary>
+    public bool MaterializeDetached { get; set; }
+
+    /// <summary>The Template this workspace's Detached Config started from. Informational only.</summary>
+    public Guid? TemplateId { get; set; }
 
     // Docker ids are for convenience; matching is always by label (design §5.4).
     public string? ContainerId { get; set; }

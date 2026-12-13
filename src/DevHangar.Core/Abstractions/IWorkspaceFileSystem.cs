@@ -16,6 +16,12 @@ public interface IWorkspaceFileSystem
 
     void DeleteWorkspace(string slug);
 
+    /// <summary>
+    /// Copies a config directory into the repo's .devcontainer folder and adds it to .git/info/exclude,
+    /// a local-only ignore that is never committed (design §6.2).
+    /// </summary>
+    void MaterializeConfig(string slug, string sourceDirectory);
+
     string GetOperationLogPath(string slug, Guid operationId, DateTimeOffset queuedAt, string kind);
 
     ILogWriter OpenLog(string logPath);

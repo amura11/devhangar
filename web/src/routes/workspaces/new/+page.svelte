@@ -1,12 +1,19 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
+	import type { Template } from '$lib/types';
 
 	let repoUrl = $state('');
 	let branch = $state('');
 	let name = $state('');
+	let templateId = $state('');
+	let templates = $state<Template[]>([]);
 	let submitting = $state(false);
 	let error = $state<string | null>(null);
+
+	$effect(() => {
+		api.listTemplates().then((list) => (templates = list)).catch(() => {});
+	});
 
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
@@ -17,7 +24,8 @@
 			const created = await api.createWorkspace({
 				repoUrl,
 				branch: branch || undefined,
-				name: name || undefined
+				name: name || undefined,
+				templateId: templateId || undefined
 			});
 
 			await goto(`/workspaces/${created.workspace.slug}?operation=${created.operationId}`);
@@ -49,6 +57,19 @@
 	<label class="label">
 		<span class="label-text">Name (optional)</span>
 		<input class="input" bind:value={name} placeholder="owner-repo" />
+	</label>
+
+	<label class="label">
+		<span class="label-text">Devcontainer config</span>
+		<select class="select" bind:value={templateId}>
+			<option value="">Use the repo's own (detected after cloning)</option>
+			{#each templates as template (template.id)}
+				<option value={template.id}>Detached from template: {template.name}</option>
+			{/each}
+		</select>
+		<span class="text-xs opacity-70">
+			Picking a Template stores the config outside the repo, so the clone stays untouched.
+		</span>
 	</label>
 
 	{#if error}

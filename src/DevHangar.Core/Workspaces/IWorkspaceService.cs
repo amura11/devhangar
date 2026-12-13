@@ -4,9 +4,9 @@ namespace DevHangar.Core.Workspaces;
 
 public interface IWorkspaceService
 {
-    Task<IReadOnlyList<Workspace>> ListAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<WorkspaceView>> ListAsync(CancellationToken cancellationToken);
 
-    Task<Workspace> GetAsync(string idOrSlug, CancellationToken cancellationToken);
+    Task<WorkspaceView> GetAsync(string idOrSlug, CancellationToken cancellationToken);
 
     Task<CreatedWorkspace> CreateAsync(CreateWorkspaceCommand command, CancellationToken cancellationToken);
 

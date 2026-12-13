@@ -23,12 +23,15 @@ builder.Services
 var app = builder.Build();
 
 app.Services.MigrateDevHangarDatabase();
+await app.Services.GetRequiredService<IConfigStore>().InitializeAsync(CancellationToken.None);
 
 app.UseExceptionHandler();
 app.UseMiddleware<SameOriginMiddleware>();
 
 app.MapSystemEndpoints();
 app.MapWorkspaceEndpoints();
+app.MapWorkspaceConfigEndpoints();
+app.MapTemplateEndpoints();
 app.MapOperationEndpoints();
 app.MapSettingsEndpoints();
 app.MapHub<EventsHub>("/hubs/events");
@@ -39,7 +42,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapFallbackToFile("index.html");
 
-app.Run();
+await app.RunAsync();
 
 static DevHangarOptions ReadOptions(IConfiguration configuration)
 {

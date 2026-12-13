@@ -3,6 +3,7 @@ using DevHangar.Core.Infrastructure;
 using DevHangar.Core.Operations;
 using DevHangar.Core.Settings;
 using DevHangar.Core.Status;
+using DevHangar.Core.Templates;
 using DevHangar.Core.Workspaces;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,10 +20,13 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IContainerEngine, DockerEngine>();
         services.AddSingleton<IOperationScheduler, OperationScheduler>();
         services.AddSingleton<IWorkspaceFileSystem, LocalWorkspaceFileSystem>();
+        services.AddSingleton<IConfigStore, GitConfigStore>();
         services.AddSingleton<IGitClient, GitCliClient>();
         services.AddSingleton<IDevcontainerCli, DevcontainerCliClient>();
 
         services.AddScoped<IWorkspaceService, WorkspaceService>();
+        services.AddScoped<IWorkspaceConfigService, WorkspaceConfigService>();
+        services.AddScoped<ITemplateService, TemplateService>();
         services.AddScoped<IOperationService, OperationService>();
         services.AddScoped<ISettingsService, SettingsService>();
         services.AddScoped<ISystemService, SystemService>();

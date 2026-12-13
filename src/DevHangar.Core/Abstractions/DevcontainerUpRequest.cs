@@ -4,4 +4,5 @@ public record DevcontainerUpRequest(
     Guid WorkspaceId,
     string WorkspaceFolder,
     bool RemoveExistingContainer,
-    bool BuildWithoutCache);
+    bool BuildWithoutCache,
+    string? ConfigPath = null);

@@ -23,16 +23,16 @@ public static class WorkspaceEndpoints
     private static async Task<IResult> ListAsync(IWorkspaceService service, CancellationToken cancellationToken)
     {
         var workspaces = await service.ListAsync(cancellationToken);
-        var dtos = workspaces.Select(workspace => workspace.ToDto());
+        var dtos = workspaces.Select(view => view.ToDto());
 
         return Results.Ok(dtos);
     }
 
     private static async Task<IResult> GetAsync(string idOrSlug, IWorkspaceService service, CancellationToken cancellationToken)
     {
-        var workspace = await service.GetAsync(idOrSlug, cancellationToken);
+        var view = await service.GetAsync(idOrSlug, cancellationToken);
 
-        return Results.Ok(workspace.ToDto());
+        return Results.Ok(view.ToDto());
     }
 
     private static async Task<IResult> CreateAsync(
@@ -40,10 +40,11 @@ public static class WorkspaceEndpoints
         IWorkspaceService service,
         CancellationToken cancellationToken)
     {
-        var command = new CreateWorkspaceCommand(request.RepoUrl, request.Branch, request.Name);
+        var command = new CreateWorkspaceCommand(request.RepoUrl, request.Branch, request.Name, request.TemplateId);
         var created = await service.CreateAsync(command, cancellationToken);
 
-        var response = new CreateWorkspaceResponse(created.Workspace.ToDto(), created.Operation.Id);
+        var view = new WorkspaceView(created.Workspace, RepoHasConfig: false);
+        var response = new CreateWorkspaceResponse(view.ToDto(), created.Operation.Id);
 
         return Results.Created($"/api/workspaces/{created.Workspace.Slug}", response);
     }

@@ -74,6 +74,9 @@
 						<StatusBadge status={workspace.status} />
 					</div>
 					<p class="truncate text-sm opacity-70">{workspace.repoUrl}</p>
+					{#if workspace.configSource === 'Detached' && workspace.repoHasConfig}
+						<span class="badge preset-filled-warning-500">Repo now has its own config</span>
+					{/if}
 					{#if workspace.statusMessage}
 						<p class="text-sm text-error-500">{workspace.statusMessage}</p>
 					{/if}

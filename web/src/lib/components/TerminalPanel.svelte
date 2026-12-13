@@ -76,5 +76,7 @@
 	{#if error}
 		<p class="text-sm text-error-500">{error}</p>
 	{/if}
-	<div bind:this={container} class="h-96 rounded-container bg-black p-2" class:hidden={phase === 'idle'}></div>
+	<div class="rounded-container bg-black p-2" class:hidden={phase === 'idle'}>
+		<div bind:this={container} class="h-96 overflow-hidden"></div>
+	</div>
 </section>

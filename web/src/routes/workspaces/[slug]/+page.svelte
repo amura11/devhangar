@@ -277,7 +277,7 @@
 	{:else if tab === 'config'}
 		<ConfigTab {workspace} onChanged={refresh} onStartRequested={startFromConfigTab} />
 	{:else}
-	<div class="grid gap-6 lg:grid-cols-[1fr_2fr]">
+	<div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
 		<div class="space-y-4">
 			<ConnectPanel {slug} />
 			<ServicesPanel {slug} status={workspace.status} />
@@ -287,7 +287,7 @@
 			{/key}
 		</div>
 
-		<section class="space-y-3">
+		<section class="min-w-0 space-y-3">
 			<div class="flex items-center justify-between gap-2">
 				<h2 class="h5">Logs</h2>
 				<div class="flex items-center gap-2">
@@ -295,7 +295,7 @@
 						<IconButton icon={Ban} label="Cancel operation" small variant="preset-tonal-error" onclick={cancelSelected} />
 					{/if}
 					<select
-						class="select w-auto"
+						class="select w-auto min-w-0 max-w-full"
 						value={selectedOperationId}
 						onchange={(e) => showOperationLog(e.currentTarget.value)}
 					>

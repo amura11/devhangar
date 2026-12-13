@@ -1,7 +1,10 @@
 <script lang="ts">
+	import Save from '@lucide/svelte/icons/save';
+	import Trash from '@lucide/svelte/icons/trash';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
+	import IconButton from '$lib/components/IconButton.svelte';
 	import ConfigEditor from '$lib/components/ConfigEditor.svelte';
 	import FeaturesPicker from '$lib/components/FeaturesPicker.svelte';
 	import HistoryPanel from '$lib/components/HistoryPanel.svelte';
@@ -77,8 +80,8 @@
 			{/if}
 
 			<div class="flex gap-2">
-				<button class="btn preset-filled-primary-500" type="submit">Save</button>
-				<button class="btn preset-tonal-error" type="button" onclick={remove}>Delete</button>
+				<button class="btn preset-filled-primary-500" type="submit"><Save class="size-4" />Save</button>
+				<IconButton icon={Trash} label="Delete template" variant="preset-tonal-error" onclick={remove} />
 			</div>
 		</form>
 

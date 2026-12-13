@@ -1,4 +1,10 @@
 <script lang="ts">
+	import CloudUpload from '@lucide/svelte/icons/cloud-upload';
+	import Plus from '@lucide/svelte/icons/plus';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import Save from '@lucide/svelte/icons/save';
+	import Trash from '@lucide/svelte/icons/trash';
+	import IconButton from '$lib/components/IconButton.svelte';
 	import { api } from '$lib/api';
 	import type { Credential, DiskUsageEntry, SystemCheck, SystemStatus } from '$lib/types';
 
@@ -153,8 +159,9 @@
 
 <h1 class="h3 mb-6">Settings</h1>
 
-<div class="grid max-w-xl gap-6">
-	<form class="card preset-filled-surface-100-900 space-y-4 p-6" onsubmit={save}>
+<div class="grid items-start gap-6 xl:grid-cols-2">
+	<form class="card preset-filled-surface-100-900 space-y-6 p-6 xl:col-span-2" onsubmit={save}>
+		<div class="grid gap-6 md:grid-cols-2 2xl:grid-cols-4">
 		<label class="label">
 			<span class="label-text">SSH host alias</span>
 			<input class="input" bind:value={sshHostAlias} placeholder="macmini" />
@@ -191,8 +198,10 @@
 			</select>
 			<input class="input" type="number" min="0" bind:value={pushHours} />
 			<span class="text-xs opacity-70">Push every N hours (0 = only when you press Push now).</span>
-			<button type="button" class="btn btn-sm preset-tonal" onclick={pushNow}>Push now</button>
+			<button type="button" class="btn btn-sm preset-tonal" onclick={pushNow}><CloudUpload class="size-4" />Push now</button>
 		</fieldset>
+
+		</div>
 
 		{#if message}
 			<p class="text-sm text-success-500">{message}</p>
@@ -201,7 +210,7 @@
 			<p class="text-sm text-error-500">{error}</p>
 		{/if}
 
-		<button class="btn preset-filled-primary-500" type="submit">Save</button>
+		<button class="btn preset-filled-primary-500" type="submit"><Save class="size-4" />Save</button>
 	</form>
 
 	<section class="card preset-filled-surface-100-900 space-y-4 p-6">
@@ -215,7 +224,7 @@
 				{#each credentials as credential (credential.id)}
 					<li class="flex items-center justify-between gap-2">
 						<span>{credential.label} <span class="opacity-60">· {credential.host}{credential.username ? ` · ${credential.username}` : ''}</span></span>
-						<button class="btn btn-sm preset-tonal-error" onclick={() => removeCredential(credential.id)}>Delete</button>
+						<IconButton icon={Trash} label="Delete credential" small variant="preset-tonal-error" onclick={() => removeCredential(credential.id)} />
 					</li>
 				{/each}
 			</ul>
@@ -226,14 +235,14 @@
 			<input class="input" placeholder="Host (github.com)" bind:value={credHost} required />
 			<input class="input" placeholder="Username (optional)" bind:value={credUsername} />
 			<input class="input" type="password" autocomplete="off" placeholder="Token" bind:value={credToken} required />
-			<button class="btn preset-filled-primary-500" type="submit">Add token</button>
+			<button class="btn preset-filled-primary-500" type="submit"><Plus class="size-4" />Add token</button>
 		</form>
 	</section>
 
 	<section class="card preset-filled-surface-100-900 space-y-3 p-6">
 		<div class="flex items-center justify-between">
 			<h2 class="h5">Docker disk usage</h2>
-			<button class="btn btn-sm preset-tonal" onclick={loadDisk}>Refresh</button>
+			<IconButton icon={RefreshCw} label="Refresh" small onclick={loadDisk} />
 		</div>
 		{#if disk.length > 0}
 			<table class="table text-sm">

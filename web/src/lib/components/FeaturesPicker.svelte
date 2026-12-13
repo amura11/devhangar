@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Plus from '@lucide/svelte/icons/plus';
+	import IconButton from '$lib/components/IconButton.svelte';
 	import { api } from '$lib/api';
 	import type { CatalogItem } from '$lib/types';
 	import { applyEdits, modify, parse } from 'jsonc-parser';
@@ -61,7 +63,7 @@
 							<strong>{feature.name}</strong>
 							<span class="block text-xs opacity-70">{feature.description}</span>
 						</span>
-						<button type="button" class="btn btn-sm preset-tonal" onclick={() => add(feature)}>Add</button>
+						<IconButton icon={Plus} label="Add feature" small onclick={() => add(feature)} />
 					</li>
 				{/each}
 			</ul>

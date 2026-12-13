@@ -1,7 +1,11 @@
 <script lang="ts">
+	import Plus from '@lucide/svelte/icons/plus';
 	import { goto } from '$app/navigation';
+	import Modal from './Modal.svelte';
 	import { api } from '$lib/api';
 	import type { Credential, HostKeyCheck, Template } from '$lib/types';
+
+	let { open = $bindable(false) }: { open: boolean } = $props();
 
 	let repoUrl = $state('');
 	let branch = $state('');
@@ -15,6 +19,10 @@
 	let error = $state<string | null>(null);
 
 	$effect(() => {
+		if (!open) {
+			return;
+		}
+
 		api.listTemplates().then((list) => (templates = list)).catch(() => {});
 		api.listCredentials().then((list) => (credentials = list)).catch(() => {});
 	});
@@ -68,13 +76,13 @@
 			credentialId: credentialId || undefined
 		});
 
+		open = false;
 		await goto(`/workspaces/${created.workspace.slug}?operation=${created.operationId}`);
 	}
 </script>
 
-<h1 class="h3 mb-6">New workspace</h1>
-
-<form class="card preset-filled-surface-100-900 max-w-xl space-y-4 p-6" onsubmit={submit}>
+<Modal bind:open title="New workspace">
+<form class="space-y-4" onsubmit={submit}>
 	<label class="label">
 		<span class="label-text">Repository URL</span>
 		<input
@@ -143,6 +151,8 @@
 	{/if}
 
 	<button class="btn preset-filled-primary-500" type="submit" disabled={submitting}>
+		<Plus class="size-4" />
 		{submitting ? 'Creating…' : 'Create'}
 	</button>
 </form>
+</Modal>

@@ -10,7 +10,9 @@
     // moby: false -> install Docker CE from download.docker.com. The dotnet:10.0
     // image is Ubuntu 26.04 "resolute", where Microsoft's moby packages don't exist.
     "ghcr.io/devcontainers/features/docker-in-docker:2": { "moby": false },
-    "ghcr.io/devcontainers/features/github-cli:1": {}
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    // Task runner for the verb:noun commands in Taskfile.yml.
+    "ghcr.io/devcontainers-extra/features/go-task:1": {}
   },
 
   "containerEnv": {

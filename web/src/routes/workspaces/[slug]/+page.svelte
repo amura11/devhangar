@@ -1,4 +1,15 @@
 <script lang="ts">
+	import Ban from '@lucide/svelte/icons/ban';
+	import Copy from '@lucide/svelte/icons/copy';
+	import Download from '@lucide/svelte/icons/download';
+	import Eraser from '@lucide/svelte/icons/eraser';
+	import Hammer from '@lucide/svelte/icons/hammer';
+	import Play from '@lucide/svelte/icons/play';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import RotateCw from '@lucide/svelte/icons/rotate-cw';
+	import Square from '@lucide/svelte/icons/square';
+	import Trash from '@lucide/svelte/icons/trash';
+	import IconButton from '$lib/components/IconButton.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
@@ -7,6 +18,7 @@
 	import GitIndicator from '$lib/components/GitIndicator.svelte';
 	import ConnectPanel from '$lib/components/ConnectPanel.svelte';
 	import LogViewer from '$lib/components/LogViewer.svelte';
+	import Modal from '$lib/components/Modal.svelte';
 	import ServicesPanel from '$lib/components/ServicesPanel.svelte';
 	import PortsPanel from '$lib/components/PortsPanel.svelte';
 	import StatsPanel from '$lib/components/StatsPanel.svelte';
@@ -28,6 +40,8 @@
 	let cpu = $state<number | null>(null);
 	let memory = $state<number | null>(null);
 	let memoryLimit = $state<number | null>(null);
+	let duplicating = $state(false);
+	let duplicateName = $state('');
 	let watchedId: string | null = null;
 
 	const hasDrift = $derived(workspace?.configSource === 'Detached' && workspace.repoHasConfig);
@@ -117,18 +131,21 @@
 		}
 	}
 
-	async function duplicate() {
-		const name = prompt('Name for the copy?', `${workspace?.displayName} copy`);
+	function openDuplicate() {
+		duplicateName = `${workspace?.displayName} copy`;
+		duplicating = true;
+	}
 
-		if (!name) {
-			return;
-		}
+	async function duplicate(event: SubmitEvent) {
+		event.preventDefault();
 
 		try {
-			const created = await api.duplicateWorkspace(slug, name);
+			const created = await api.duplicateWorkspace(slug, duplicateName);
+			duplicating = false;
 			await goto(`/workspaces/${created.workspace.slug}?operation=${created.operationId}`);
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Could not duplicate';
+			duplicating = false;
 		}
 	}
 
@@ -195,6 +212,16 @@
 </script>
 
 {#if workspace}
+	<Modal bind:open={duplicating} title="Duplicate workspace">
+		<form class="space-y-4" onsubmit={duplicate}>
+			<label class="label">
+				<span class="label-text">Name for the copy</span>
+				<input class="input" bind:value={duplicateName} required />
+			</label>
+			<button class="btn preset-filled-primary-500" type="submit"><Copy class="size-4" />Duplicate</button>
+		</form>
+	</Modal>
+
 	<div class="mb-6 flex flex-wrap items-center justify-between gap-2">
 		<div>
 			<h1 class="h3">{workspace.displayName}</h1>
@@ -208,7 +235,7 @@
 
 	<div class="mb-4 flex items-center gap-2">
 		<GitIndicator status={gitStatus} />
-		<button class="btn btn-sm preset-tonal" onclick={() => loadGitStatus(true)}>Check remote</button>
+		<IconButton icon={RefreshCw} label="Check remote" small onclick={() => loadGitStatus(true)} />
 	</div>
 
 	{#if workspace.statusMessage}
@@ -218,15 +245,15 @@
 		<p class="mb-4 text-sm text-error-500">{error}</p>
 	{/if}
 
-	<div class="mb-6 flex flex-wrap gap-2">
-		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('start')}>Start</button>
-		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('stop')}>Stop</button>
-		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('restart')}>Restart</button>
-		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('rebuild')}>Rebuild</button>
-		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('rebuild-no-cache')}>Rebuild (no cache)</button>
-		<button class="btn preset-tonal" disabled={isBusy} onclick={() => runAction('pull')}>Pull</button>
-		<button class="btn preset-tonal" disabled={isBusy} onclick={duplicate}>Duplicate</button>
-		<button class="btn preset-tonal-error" disabled={isBusy} onclick={deleteWorkspace}>Delete</button>
+	<div class="mb-6 flex flex-wrap items-center gap-2">
+		<IconButton icon={Play} label="Start" disabled={isBusy} onclick={() => runAction('start')} />
+		<IconButton icon={Square} label="Stop" disabled={isBusy} onclick={() => runAction('stop')} />
+		<IconButton icon={RotateCw} label="Restart" disabled={isBusy} onclick={() => runAction('restart')} />
+		<IconButton icon={Hammer} label="Rebuild" disabled={isBusy} onclick={() => runAction('rebuild')} />
+		<IconButton icon={Eraser} label="Rebuild (no cache)" disabled={isBusy} onclick={() => runAction('rebuild-no-cache')} />
+		<IconButton icon={Download} label="Pull" disabled={isBusy} onclick={() => runAction('pull')} />
+		<IconButton icon={Copy} label="Duplicate" disabled={isBusy} onclick={openDuplicate} />
+		<IconButton icon={Trash} label="Delete" variant="preset-tonal-error" disabled={isBusy} onclick={deleteWorkspace} />
 	</div>
 
 	{#if hasDrift}
@@ -265,7 +292,7 @@
 				<h2 class="h5">Logs</h2>
 				<div class="flex items-center gap-2">
 					{#if canCancel}
-						<button class="btn btn-sm preset-tonal-error" onclick={cancelSelected}>Cancel</button>
+						<IconButton icon={Ban} label="Cancel operation" small variant="preset-tonal-error" onclick={cancelSelected} />
 					{/if}
 					<select
 						class="select w-auto"

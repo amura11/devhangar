@@ -1,4 +1,7 @@
 <script lang="ts">
+	import Check from '@lucide/svelte/icons/check';
+	import Copy from '@lucide/svelte/icons/copy';
+	import IconButton from '$lib/components/IconButton.svelte';
 	import { api } from '$lib/api';
 	import type { ConnectInfo } from '$lib/types';
 
@@ -47,9 +50,7 @@
 					<code class="flex-1 rounded-container bg-surface-200-800 p-2 text-xs break-all">
 						{info.cliCommand}
 					</code>
-					<button class="btn btn-sm preset-tonal" onclick={copyCommand}>
-						{copied ? 'Copied' : 'Copy'}
-					</button>
+					<IconButton icon={copied ? Check : Copy} label={copied ? 'Copied' : 'Copy command'} small onclick={copyCommand} />
 				</div>
 			</div>
 		{/if}

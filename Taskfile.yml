@@ -1,0 +1,102 @@
+# Task runner: https://taskfile.dev. Run `task` to list everything.
+# Names follow verb:noun. Each task wraps one underlying tool command; `check` composes them.
+version: "3"
+
+vars:
+  WEB_DIR: web
+  API_PROJECT: src/DevHangar.Api
+  SOLUTION: DevHangar.slnx
+
+tasks:
+  default:
+    desc: List the available tasks
+    silent: true
+    cmds:
+      - task --list
+
+  restore:
+    desc: Restore .NET and web dependencies
+    cmds:
+      - task: restore:backend
+      - task: restore:frontend
+
+  restore:backend:
+    desc: Restore .NET packages
+    cmds:
+      - dotnet restore {{.SOLUTION}}
+
+  restore:frontend:
+    desc: Install web dependencies from the lockfile
+    dir: "{{.WEB_DIR}}"
+    cmds:
+      - npm ci
+
+  build:backend:
+    desc: Build the solution (warnings are errors)
+    cmds:
+      - dotnet build {{.SOLUTION}} --no-restore
+
+  build:frontend:
+    desc: Build the web app into web/build
+    dir: "{{.WEB_DIR}}"
+    cmds:
+      - npm run build
+
+  build:
+    desc: Build backend and frontend
+    cmds:
+      - task: build:backend
+      - task: build:frontend
+
+  run:backend:
+    desc: Run the API on http://localhost:8080 (needs DEVHANGAR_DATA_DIR, an absolute path)
+    cmds:
+      - dotnet run --project {{.API_PROJECT}} --urls http://localhost:8080
+
+  run:frontend:
+    desc: Run the web app with hot reload on http://localhost:5173
+    dir: "{{.WEB_DIR}}"
+    cmds:
+      - npm run dev
+
+  test:backend:
+    desc: Run all .NET tests (unit and integration; integration needs git, ssh-keygen and Docker)
+    cmds:
+      - dotnet test {{.SOLUTION}} --no-build
+
+  test:unit:
+    desc: Run only the fast .NET unit tests
+    cmds:
+      - dotnet test tests/DevHangar.Core.Tests --no-build
+
+  test:
+    desc: Run every test suite
+    cmds:
+      - task: test:backend
+
+  format:
+    desc: Apply .NET formatting
+    cmds:
+      - dotnet format {{.SOLUTION}} --no-restore
+
+  check:format:
+    desc: Verify .NET formatting without changing files
+    cmds:
+      - dotnet format {{.SOLUTION}} --no-restore --verify-no-changes
+
+  check:types:
+    desc: Type-check the web app (svelte-check)
+    dir: "{{.WEB_DIR}}"
+    cmds:
+      - npm run check
+
+  check:
+    desc: Run every check (restore, format, build, tests, web types, web build)
+    cmds:
+      - task: restore
+      - task: check:format
+      - task: build:backend
+      - task: test:backend
+      - task: check:types
+      - task: build:frontend
+      - echo "All checks passed."

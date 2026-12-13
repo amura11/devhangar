@@ -1,4 +1,7 @@
 <script lang="ts">
+	import TerminalIcon from '@lucide/svelte/icons/terminal';
+	import X from '@lucide/svelte/icons/x';
+	import IconButton from '$lib/components/IconButton.svelte';
 	import { HubConnectionBuilder, type HubConnection } from '@microsoft/signalr';
 	import { FitAddon } from '@xterm/addon-fit';
 	import { Terminal } from '@xterm/xterm';
@@ -65,9 +68,9 @@
 	<div class="flex items-center justify-between">
 		<h2 class="h5">Terminal</h2>
 		{#if phase === 'open'}
-			<button class="btn btn-sm preset-tonal" onclick={close}>Close</button>
+			<IconButton icon={X} label="Close terminal" small onclick={close} />
 		{:else}
-			<button class="btn btn-sm preset-filled-primary-500" onclick={open}>Open terminal</button>
+			<button class="btn btn-sm preset-filled-primary-500" onclick={open}><TerminalIcon class="size-4" />Open terminal</button>
 		{/if}
 	</div>
 	{#if error}

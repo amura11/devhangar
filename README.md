@@ -1,3 +1,5 @@
+<p align="center"><img src="web/static/brand/logo-horizontal-light.svg" alt="DevHangar" height="48" /></p>
+
 # DevHangar
 
 Self-hosted web app for creating, running and connecting to devcontainer workspaces on a home server.

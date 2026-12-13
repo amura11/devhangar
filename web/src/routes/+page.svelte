@@ -1,11 +1,14 @@
 <script lang="ts">
+	import Plus from '@lucide/svelte/icons/plus';
 	import { api } from '$lib/api';
 	import { connectEvents, type EventConnection } from '$lib/events';
 	import GitIndicator from '$lib/components/GitIndicator.svelte';
+	import NewWorkspaceModal from '$lib/components/NewWorkspaceModal.svelte';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 	import type { GitStatus, Workspace, WorkspaceStatus } from '$lib/types';
 
 	let workspaces = $state<Workspace[]>([]);
+	let creating = $state(false);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let gitStatuses = $state<Record<string, GitStatus>>({});
@@ -61,9 +64,11 @@
 	});
 </script>
 
+<NewWorkspaceModal bind:open={creating} />
+
 <div class="mb-6 flex items-center justify-between">
 	<h1 class="h3">Workspaces</h1>
-	<a href="/workspaces/new" class="btn preset-filled-primary-500">New workspace</a>
+	<button class="btn preset-filled-primary-500" onclick={() => (creating = true)}><Plus class="size-4" />New workspace</button>
 </div>
 
 {#if error}
@@ -75,7 +80,7 @@
 		<p>No workspaces yet. Create one from a git repository that has a devcontainer.</p>
 	</div>
 {:else}
-	<ul class="grid gap-4 sm:grid-cols-2">
+	<ul class="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
 		{#each workspaces as workspace (workspace.id)}
 			<li>
 				<a

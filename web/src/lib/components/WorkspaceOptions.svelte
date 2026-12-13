@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Save from '@lucide/svelte/icons/save';
 	import { untrack } from 'svelte';
 	import { api } from '$lib/api';
 	import type { Workspace } from '$lib/types';
@@ -65,5 +66,5 @@
 	{#if error}
 		<p class="text-sm text-error-500">{error}</p>
 	{/if}
-	<button class="btn preset-filled-primary-500" type="submit">Save options</button>
+	<button class="btn preset-filled-primary-500" type="submit"><Save class="size-4" />Save options</button>
 </form>

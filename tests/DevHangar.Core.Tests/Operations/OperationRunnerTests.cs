@@ -136,6 +136,29 @@ public class OperationRunnerTests
     }
 
     [Fact]
+    public async Task Run_Stop_WithComposeProject_StopsEveryService()
+    {
+        AddComposeProject();
+        var operation = AddWorkspaceWithOperation(OperationKind.Stop, out _);
+
+        await _runner.RunAsync(operation.Id, CancellationToken.None);
+
+        Assert.Equal(["app-id", "db-id"], _containers.Stopped);
+    }
+
+    [Fact]
+    public async Task Run_Delete_WithComposeProject_RemovesEveryServiceAndTheNetwork()
+    {
+        AddComposeProject();
+        var operation = AddWorkspaceWithOperation(OperationKind.Delete, out _);
+
+        await _runner.RunAsync(operation.Id, CancellationToken.None);
+
+        Assert.Equal(["app-id", "db-id"], _containers.Removed);
+        Assert.Equal(["demo_devcontainer"], _containers.RemovedNetworks);
+    }
+
+    [Fact]
     public async Task Run_Delete_WithKeepFiles_RemovesContainerAndRecordButKeepsFiles()
     {
         _containers.Existing = new(Id: "container-1", Name: "devhangar-demo", State: "running");
@@ -209,6 +232,16 @@ public class OperationRunnerTests
 
         Assert.Equal(OperationState.Failed, operation.State);
         Assert.Equal(WorkspaceStatus.Stopped, workspace.Status);
+    }
+
+    private void AddComposeProject()
+    {
+        var app = new ComposeService("demo_devcontainer", "app", new ContainerInfo("app-id", "devhangar-demo", "running"), "app-image", true);
+        var db = new ComposeService("demo_devcontainer", "db", new ContainerInfo("db-id", "demo_devcontainer-db-1", "running"), "postgres", false);
+
+        _containers.Existing = app.Container;
+        _containers.Services.Add(app);
+        _containers.Services.Add(db);
     }
 
     private Operation AddWorkspaceWithOperation(OperationKind kind, out Workspace workspace)

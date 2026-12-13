@@ -7,6 +7,7 @@
 	import GitIndicator from '$lib/components/GitIndicator.svelte';
 	import ConnectPanel from '$lib/components/ConnectPanel.svelte';
 	import LogViewer from '$lib/components/LogViewer.svelte';
+	import ServicesPanel from '$lib/components/ServicesPanel.svelte';
 	import PortsPanel from '$lib/components/PortsPanel.svelte';
 	import StatsPanel from '$lib/components/StatsPanel.svelte';
 	import TerminalPanel from '$lib/components/TerminalPanel.svelte';
@@ -252,6 +253,7 @@
 	<div class="grid gap-6 lg:grid-cols-[1fr_2fr]">
 		<div class="space-y-4">
 			<ConnectPanel {slug} />
+			<ServicesPanel {slug} status={workspace.status} />
 			<PortsPanel {slug} running={workspace.status === 'Running'} />
 			{#key workspace.id}
 				<WorkspaceOptions {workspace} onChanged={refresh} />

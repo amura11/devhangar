@@ -224,11 +224,38 @@ public sealed class OperationRunner(
 
         if (container is not null)
         {
+            var services = await containers.ListComposeServicesAsync(container.Id, cancellationToken);
+
             WriteLine(log, LogChannel.Stdout, $"→ Stopping {container.Name}");
             await containers.StopAsync(container.Id, cancellationToken);
+
+            await StopOtherServicesAsync(services, container.Id, log, cancellationToken);
         }
 
         await SetStatusAsync(workspace, WorkspaceStatus.Stopped, operation.Reason);
+    }
+
+    private async Task StopOtherServicesAsync(IReadOnlyList<ComposeService> services, string primaryId, ILogSink log, CancellationToken cancellationToken)
+    {
+        foreach (var service in services.Where(service => service.Container.Id != primaryId))
+        {
+            WriteLine(log, LogChannel.Stdout, $"→ Stopping service {service.ServiceName}");
+            await containers.StopAsync(service.Container.Id, cancellationToken);
+        }
+    }
+
+    private async Task RemoveOtherServicesAsync(IReadOnlyList<ComposeService> services, string primaryId, ILogSink log, CancellationToken cancellationToken)
+    {
+        foreach (var service in services.Where(service => service.Container.Id != primaryId))
+        {
+            WriteLine(log, LogChannel.Stdout, $"→ Removing service {service.ServiceName}");
+            await containers.RemoveAsync(service.Container.Id, cancellationToken);
+        }
+
+        if (services.Count > 0)
+        {
+            await containers.RemoveComposeNetworksAsync(services[0].Project, cancellationToken);
+        }
     }
 
     private async Task DeleteAsync(Workspace workspace, Operation operation, ILogSink log, CancellationToken cancellationToken)
@@ -239,8 +266,12 @@ public sealed class OperationRunner(
 
         if (container is not null)
         {
+            var services = await containers.ListComposeServicesAsync(container.Id, cancellationToken);
+
             WriteLine(log, LogChannel.Stdout, $"→ Removing container {container.Name}");
             await containers.RemoveAsync(container.Id, cancellationToken);
+
+            await RemoveOtherServicesAsync(services, container.Id, log, cancellationToken);
         }
 
         if (operation.KeepFiles)

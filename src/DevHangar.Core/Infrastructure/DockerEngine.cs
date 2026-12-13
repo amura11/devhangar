@@ -97,6 +97,75 @@ public sealed class DockerEngine(DevHangarOptions options) : IContainerEngine, I
         return version.Version;
     }
 
+    public async Task<IReadOnlyList<ComposeService>> ListComposeServicesAsync(string containerId, CancellationToken cancellationToken)
+    {
+        var inspected = await _client.Containers.InspectContainerAsync(containerId, cancellationToken);
+        var labels = inspected.Config.Labels;
+
+        if (labels is null || !labels.TryGetValue(Labels.ComposeProject, out var project))
+        {
+            return [];
+        }
+
+        var parameters = new ContainersListParameters
+        {
+            All = true,
+            Filters = new Dictionary<string, IDictionary<string, bool>>
+            {
+                ["label"] = new Dictionary<string, bool> { [$"{Labels.ComposeProject}={project}"] = true },
+            },
+        };
+
+        var containers = await _client.Containers.ListContainersAsync(parameters, cancellationToken);
+        var services = new List<ComposeService>();
+
+        foreach (var container in containers)
+        {
+            services.Add(ToComposeService(container, project, inspected.ID));
+        }
+
+        return services.OrderByDescending(service => service.IsPrimary).ThenBy(service => service.ServiceName, StringComparer.Ordinal).ToList();
+    }
+
+    private static ComposeService ToComposeService(ContainerListResponse container, string project, string primaryId)
+    {
+        var name = container.Names?.FirstOrDefault() ?? "";
+        container.Labels.TryGetValue(Labels.ComposeService, out var serviceName);
+        var info = new ContainerInfo(container.ID, name.TrimStart('/'), container.State);
+
+        return new ComposeService(project, serviceName ?? name.TrimStart('/'), info, container.Image, container.ID == primaryId);
+    }
+
+    public async Task RemoveComposeNetworksAsync(string project, CancellationToken cancellationToken)
+    {
+        var parameters = new NetworksListParameters
+        {
+            Filters = new Dictionary<string, IDictionary<string, bool>>
+            {
+                ["label"] = new Dictionary<string, bool> { [$"{Labels.ComposeProject}={project}"] = true },
+            },
+        };
+
+        var networks = await _client.Networks.ListNetworksAsync(parameters, cancellationToken);
+
+        foreach (var network in networks)
+        {
+            await TryRemoveNetworkAsync(network.ID, cancellationToken);
+        }
+    }
+
+    private async Task TryRemoveNetworkAsync(string networkId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _client.Networks.DeleteNetworkAsync(networkId, cancellationToken);
+        }
+        catch (DockerApiException exception) when (exception.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Conflict)
+        {
+            // Already gone, or still in use by something outside this project.
+        }
+    }
+
     public async Task<ContainerUsage> GetUsageAsync(string containerId, CancellationToken cancellationToken)
     {
         var stats = await ReadStatsAsync(containerId, cancellationToken);

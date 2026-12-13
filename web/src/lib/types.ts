@@ -204,3 +204,11 @@ export interface SystemCheck {
 	status: CheckStatus;
 	detail: string;
 }
+
+export interface ComposeService {
+	name: string;
+	containerName: string;
+	state: string;
+	image: string;
+	isPrimary: boolean;
+}

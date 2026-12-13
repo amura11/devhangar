@@ -84,4 +84,20 @@ public sealed class FakeContainerEngine : IContainerEngine
     {
         throw new NotSupportedException();
     }
+
+    public Collection<ComposeService> Services { get; } = [];
+
+    public Collection<string> RemovedNetworks { get; } = [];
+
+    public Task<IReadOnlyList<ComposeService>> ListComposeServicesAsync(string containerId, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IReadOnlyList<ComposeService>>(Services.ToList());
+    }
+
+    public Task RemoveComposeNetworksAsync(string project, CancellationToken cancellationToken)
+    {
+        RemovedNetworks.Add(project);
+
+        return Task.CompletedTask;
+    }
 }

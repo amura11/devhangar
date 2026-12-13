@@ -1,6 +1,7 @@
 import type {
 	AppSettings,
 	CatalogItem,
+	ComposeService,
 	DiskUsageEntry,
 	PortView,
 	UpdateWorkspaceOptionsRequest,
@@ -96,6 +97,8 @@ export const api = {
 		}),
 
 	getPorts: (slug: string) => request<PortView[]>(`/api/workspaces/${slug}/ports`),
+
+	getServices: (slug: string) => request<ComposeService[]>(`/api/workspaces/${slug}/services`),
 
 	listFeatures: () => request<CatalogItem[]>('/api/catalog/features'),
 

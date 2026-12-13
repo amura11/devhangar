@@ -182,10 +182,13 @@ public sealed partial class GitConfigStore(IProcessRunner processRunner, DevHang
         {
             var fullDirectory = ResolveDirectory(directory);
 
-            if (Directory.Exists(fullDirectory))
+            if (!Directory.Exists(fullDirectory))
             {
-                Directory.Delete(fullDirectory, recursive: true);
+                // A workspace that only ever used the repo's own config never had a directory here.
+                return;
             }
+
+            Directory.Delete(fullDirectory, recursive: true);
 
             await CommitDirectoryAsync(directory, message, cancellationToken);
         }

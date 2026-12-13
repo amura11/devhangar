@@ -27,6 +27,19 @@ public sealed class WorkspaceRuntimeService(IWorkspaceStore workspaces, IContain
         return ports.OrderBy(port => port.Port).ToList();
     }
 
+    public async Task<IReadOnlyList<ComposeService>> GetServicesAsync(string idOrSlug, CancellationToken cancellationToken)
+    {
+        var workspace = await workspaces.RequireAsync(idOrSlug, cancellationToken);
+        var container = await containers.FindWorkspaceContainerAsync(workspace.Id, cancellationToken);
+
+        if (container is null)
+        {
+            return [];
+        }
+
+        return await containers.ListComposeServicesAsync(container.Id, cancellationToken);
+    }
+
     public async Task<ITerminalSession> OpenTerminalAsync(string idOrSlug, int columns, int rows, CancellationToken cancellationToken)
     {
         var workspace = await workspaces.RequireAsync(idOrSlug, cancellationToken);

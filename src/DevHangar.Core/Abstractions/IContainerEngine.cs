@@ -16,6 +16,18 @@ public interface IContainerEngine
 
     Task RemoveAsync(string containerId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Lists every container in the same Docker Compose project as the given container, the container itself included.
+    /// Returns an empty list when the container is not part of a compose project.
+    /// </summary>
+    Task<IReadOnlyList<ComposeService>> ListComposeServicesAsync(string containerId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Removes the networks of a compose project once its containers are gone. Named volumes are kept on purpose,
+    /// so a database's data survives a delete and rebuild.
+    /// </summary>
+    Task RemoveComposeNetworksAsync(string project, CancellationToken cancellationToken);
+
     Task<ContainerUsage> GetUsageAsync(string containerId, CancellationToken cancellationToken);
 
     Task<ContainerDetails> InspectAsync(string containerId, CancellationToken cancellationToken);

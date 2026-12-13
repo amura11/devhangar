@@ -83,6 +83,16 @@ public sealed class GitConfigStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Delete_WhenTheDirectoryNeverExisted_DoesNothing()
+    {
+        await _store.InitializeAsync(CancellationToken.None);
+
+        await _store.DeleteAsync("workspaces/never-saved", "delete", CancellationToken.None);
+
+        Assert.Null(await _store.ReadAsync("workspaces/never-saved", CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Copy_DuplicatesAWholeDirectoryIncludingExtraFiles()
     {
         await _store.InitializeAsync(CancellationToken.None);

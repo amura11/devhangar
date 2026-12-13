@@ -15,6 +15,7 @@ public static class WorkspaceEndpoints
         group.MapPatch("/{idOrSlug}", UpdateOptionsAsync);
         group.MapPost("/{idOrSlug}/duplicate", DuplicateAsync);
         group.MapGet("/{idOrSlug}/ports", GetPortsAsync);
+        group.MapGet("/{idOrSlug}/services", GetServicesAsync);
         group.MapDelete("/{idOrSlug}", DeleteAsync);
         group.MapGet("/{idOrSlug}/connect", GetConnectInfoAsync);
         group.MapPost("/{idOrSlug}/start", (string idOrSlug, IWorkspaceService service, CancellationToken ct) => QueueAsync(idOrSlug, WorkspaceAction.Start, service, ct));
@@ -101,6 +102,14 @@ public static class WorkspaceEndpoints
         var ports = await service.GetPortsAsync(idOrSlug, cancellationToken);
 
         return Results.Ok(ports);
+    }
+
+    private static async Task<IResult> GetServicesAsync(string idOrSlug, IWorkspaceRuntimeService service, CancellationToken cancellationToken)
+    {
+        var services = await service.GetServicesAsync(idOrSlug, cancellationToken);
+        var dtos = services.Select(item => item.ToDto()).ToList();
+
+        return Results.Ok(dtos);
     }
 
     private static Task<IResult> RebuildAsync(

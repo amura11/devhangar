@@ -14,6 +14,7 @@ public sealed class SelfCheckService(
         {
             await CheckDockerAsync(cancellationToken),
             await CheckSamePathAsync(cancellationToken),
+            CheckAuthentication(),
             CheckSshAgent(),
             await CheckToolAsync("git", "git", ["--version"], cancellationToken),
             await CheckToolAsync("ssh client", "ssh", ["-V"], cancellationToken),
@@ -68,6 +69,19 @@ public sealed class SelfCheckService(
         {
             dataDirectory.Remove(sentinel);
         }
+    }
+
+    private SystemCheck CheckAuthentication()
+    {
+        if (options.AuthRequired)
+        {
+            return new SystemCheck("Authentication", CheckStatus.Pass, "The UI and API need the admin password.");
+        }
+
+        return new SystemCheck(
+            "Authentication",
+            CheckStatus.Warn,
+            "Turned off (DEVHANGAR_AUTH=disabled). Anyone who can reach this port controls the host. Keep it behind your own authentication.");
     }
 
     private SystemCheck CheckSshAgent()

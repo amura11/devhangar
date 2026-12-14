@@ -6,6 +6,8 @@ public enum DevHangarErrorKind
     NotFound,
     Conflict,
     Invalid,
+    Unauthorized,
+    TooManyRequests,
 }
 
 /// <summary>
@@ -48,5 +50,15 @@ public class DevHangarException : Exception
     public static DevHangarException Invalid(string message)
     {
         return new DevHangarException(DevHangarErrorKind.Invalid, message);
+    }
+
+    public static DevHangarException Unauthorized(string message)
+    {
+        return new DevHangarException(DevHangarErrorKind.Unauthorized, message);
+    }
+
+    public static DevHangarException TooManyRequests(string message)
+    {
+        return new DevHangarException(DevHangarErrorKind.TooManyRequests, message);
     }
 }

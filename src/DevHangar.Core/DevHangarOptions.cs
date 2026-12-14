@@ -28,4 +28,20 @@ public class DevHangarOptions
     /// this off unless DEVHANGAR_SELF_UPDATE is set, because Unraid, Portainer and similar tools manage the container.
     /// </summary>
     public bool SelfUpdateEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Whether the UI and API need the admin password. DEVHANGAR_AUTH=disabled turns it off, for people who put
+    /// their own authentication in front of DevHangar.
+    /// </summary>
+    public bool AuthRequired { get; set; } = true;
+
+    /// <summary>
+    /// A password from the environment (DEVHANGAR_ADMIN_PASSWORD). It takes precedence over one set in the UI.
+    /// </summary>
+    public string? AdminPassword { get; set; }
+
+    /// <summary>
+    /// Forget the stored password at startup and print a new setup token (DEVHANGAR_RESET_PASSWORD=1).
+    /// </summary>
+    public bool ResetPassword { get; set; }
 }

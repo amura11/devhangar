@@ -167,6 +167,12 @@ export interface GitStatus {
 	hasUpstream: boolean;
 }
 
+export interface AuthStatus {
+	required: boolean;
+	passwordSet: boolean;
+	authenticated: boolean;
+}
+
 export interface Credential {
 	id: string;
 	label: string;

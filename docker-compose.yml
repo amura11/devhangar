@@ -19,6 +19,9 @@ services:
       DEVHANGAR_HOME: ${DEVHANGAR_HOME:-}
       # Off in the image; compose users usually want DevHangar to update itself from Settings.
       DEVHANGAR_SELF_UPDATE: ${DEVHANGAR_SELF_UPDATE:-true}
+      # Login: set a password here, or leave empty and use the setup token printed in `docker logs`.
+      DEVHANGAR_ADMIN_PASSWORD: ${DEVHANGAR_ADMIN_PASSWORD:-}
+      DEVHANGAR_AUTH: ${DEVHANGAR_AUTH:-required}
       DEVHANGAR_DATA_DIR: ${DEVHANGAR_DATA_DIR:?set DEVHANGAR_DATA_DIR}
       DEVHANGAR_UPDATER_IMAGE: ${DEVHANGAR_UPDATER_IMAGE:-}
     volumes:

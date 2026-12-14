@@ -146,7 +146,7 @@ Minimal template: image, port 8080, port 2222, `/var/run/docker.sock`, the data 
 |---|---|---|---|
 | **P1** | Runtime user *(built)* | `PUID`/`PGID`, socket gid detection, privilege drop, `DEVHANGAR_SELF_UPDATE`, trimmed compose file and README | `docker run` with only image, port, socket, data mount and `PUID`/`PGID` works, with correct file ownership on the host. |
 | **P2** | Managed git keys *(built)* | `SshKey` credential kind, generate and import, public key display, agent made optional | Clone a private repo over SSH with no agent mounted. |
-| **P3** | Authentication | Password hash, setup token, session middleware, websocket coverage, opt-out, reset | The UI and API reject unauthenticated requests; setup works from a fresh container; `DEVHANGAR_AUTH=disabled` restores today's behavior. |
+| **P3** | Authentication *(built)* | Password hash, setup token, session middleware, websocket coverage, opt-out, reset | The UI and API reject unauthenticated requests; setup works from a fresh container; `DEVHANGAR_AUTH=disabled` restores today's behavior. |
 | **P4** | Embedded SSH | `sshd` supervision, generated config and host key, authorized-key management, config snippet, mode setting | From a PC with no prior setup: add a key in the UI, paste the snippet, and open a workspace in VS Code. |
 | **P5** | Path override | Spike, then `DEVHANGAR_HOST_DATA_DIR` rewriting for the cases the spike proves | A workspace runs with different host and container paths for the supported configs. |
 | **P6** | Templates | Unraid XML and Portainer template, outside this repo or under `deploy/` | Install from each, with no script. |

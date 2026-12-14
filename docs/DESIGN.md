@@ -373,13 +373,13 @@ Notes:
 
 ## 12. Security Posture
 
-The decision is **no built-in auth, trusted network only**. Be clear about what that means: access to the Docker socket is root-equivalent on the host, so **anyone who can reach the DevHangar UI controls the Mac Mini.**
+Authentication is a single admin password (see [PORTABLE_DEPLOYMENT.md](PORTABLE_DEPLOYMENT.md) §3.5), on by default and optional to turn off. Either way, be clear about what the deployment means: access to the Docker socket is root-equivalent on the host, so **anyone who can reach the DevHangar UI controls the Mac Mini.**
 
 Even so, DevHangar will:
 - Bind to a configurable address. Recommend binding to the Tailscale IP or LAN only, never port-forwarding it to the internet.
 - Reject cross-origin requests: strict CORS, and check `Origin`/`Host` on state-changing requests so a malicious web page can't call the API from your browser (DNS rebinding and CSRF).
 - Never send tokens back to the UI after they are saved.
-- Keep the code structured so an auth middleware can be added later (a single password, or trusted reverse-proxy headers) without a rewrite.
+- Require the admin password for the API and the hubs (a middleware in front of them). Trusted reverse-proxy headers could be added later.
 
 ## 13. Packaging & Deployment
 

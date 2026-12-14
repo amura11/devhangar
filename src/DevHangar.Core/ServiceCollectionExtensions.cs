@@ -1,4 +1,5 @@
 using DevHangar.Core.Abstractions;
+using DevHangar.Core.Auth;
 using DevHangar.Core.Backup;
 using DevHangar.Core.Catalog;
 using DevHangar.Core.Checks;
@@ -37,6 +38,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDataDirectoryProbe, DataDirectoryProbe>();
         services.AddSingleton<IKnownHosts, KnownHostsFile>();
         services.AddSingleton<IStatsSubscriptions, StatsSubscriptions>();
+        services.AddSingleton<AuthSecrets>();
+        services.AddSingleton<LoginThrottle>();
+        services.AddSingleton<SessionTokens>();
         services.AddSingleton<IdlePolicy>();
         services.AddHttpClient<ICatalogSource, HttpCatalogSource>();
         services.AddHttpClient<IRegistryClient, HttpRegistryClient>();
@@ -51,6 +55,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IGitClient, GitCliClient>();
         services.AddSingleton<IDevcontainerCli, DevcontainerCliClient>();
 
+        services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IWorkspaceService, WorkspaceService>();
         services.AddScoped<IWorkspaceConfigService, WorkspaceConfigService>();
         services.AddScoped<ITemplateService, TemplateService>();
@@ -79,6 +84,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<WorkspaceStatusReconciler>();
         services.AddScoped<ISelfCheckService, SelfCheckService>();
 
+        services.AddHostedService<AuthInitializer>();
         services.AddHostedService<OperationDispatcher>();
         services.AddHostedService<ReconcilerService>();
         services.AddHostedService<StartupCheckService>();

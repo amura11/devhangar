@@ -28,7 +28,9 @@ await app.Services.GetRequiredService<IConfigStore>().InitializeAsync(Cancellati
 
 app.UseExceptionHandler();
 app.UseMiddleware<SameOriginMiddleware>();
+app.UseMiddleware<AuthMiddleware>();
 
+app.MapAuthEndpoints();
 app.MapSystemEndpoints();
 app.MapWorkspaceEndpoints();
 app.MapWorkspaceConfigEndpoints();
@@ -72,6 +74,9 @@ static DevHangarOptions ReadOptions(IConfiguration configuration)
         Version = configuration["DEVHANGAR_VERSION"] ?? "dev",
         UpdaterImage = configuration["DEVHANGAR_UPDATER_IMAGE"],
         SelfUpdateEnabled = IsTurnedOn(configuration["DEVHANGAR_SELF_UPDATE"]),
+        AuthRequired = !string.Equals(configuration["DEVHANGAR_AUTH"], "disabled", StringComparison.OrdinalIgnoreCase),
+        AdminPassword = configuration["DEVHANGAR_ADMIN_PASSWORD"],
+        ResetPassword = IsTurnedOn(configuration["DEVHANGAR_RESET_PASSWORD"]),
     };
 }
 

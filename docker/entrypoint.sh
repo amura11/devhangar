@@ -3,6 +3,9 @@
 # entry in the image's /etc/passwd. Tools that look up the current user then fail: the devcontainer
 # CLI runs `id -u -n` and ssh refuses to run with "No user exists for uid". So add entries for the
 # current uid and gid when they are missing, then start the app.
+#
+# Docker also gives such a user HOME=/, which it cannot write to, and the docker CLI and buildx fail
+# with "mkdir /.docker: permission denied". So make sure HOME is a directory the user can write to.
 set -eu
 
 PASSWD_FILE="${DEVHANGAR_PASSWD_FILE:-/etc/passwd}"
@@ -35,6 +38,16 @@ free_name() {
   fi
 }
 
+ensure_writable_home() {
+  if [ -n "${HOME:-}" ] && [ "$HOME" != "/" ] && [ -w "$HOME" ]; then
+    return
+  fi
+
+  HOME="/tmp/devhangar-home-$current_uid"
+  mkdir -p -m 700 "$HOME"
+  export HOME
+}
+
 add_group_entry() {
   if has_group "$current_gid"; then
     return
@@ -64,6 +77,7 @@ add_user_entry() {
   echo "$user_name:x:$current_uid:$current_gid:DevHangar:$home_directory:/usr/sbin/nologin" >>"$PASSWD_FILE"
 }
 
+ensure_writable_home
 add_group_entry
 add_user_entry
 

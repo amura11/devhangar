@@ -123,15 +123,14 @@
 	}
 
 	$effect(() => {
-		let connection: EventConnection | null = null;
-
 		load();
-		connectEvents({ onStatusChanged: applyStatus, onWorkspaceDeleted: removeWorkspace })
-			.then((c) => (connection = c))
-			.catch(() => {});
+		const connection: EventConnection = connectEvents({
+			onStatusChanged: applyStatus,
+			onWorkspaceDeleted: removeWorkspace
+		});
 
 		return () => {
-			connection?.close();
+			connection.close();
 		};
 	});
 </script>

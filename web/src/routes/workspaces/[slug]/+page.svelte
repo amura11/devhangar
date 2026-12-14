@@ -184,7 +184,7 @@
 	}
 
 	async function start() {
-		connection = await connectEvents({
+		connection = connectEvents({
 			onStatusChanged: applyStatus,
 			onOperationLog: appendLogLine,
 			onStats: applyStats,

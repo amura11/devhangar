@@ -1,4 +1,4 @@
-import { HubConnectionBuilder, type HubConnection } from '@microsoft/signalr';
+import { HttpTransportType, HubConnectionBuilder, type HubConnection } from '@microsoft/signalr';
 
 export interface EventHandlers {
 	onStatusChanged?: (workspaceId: string, status: string, message: string | null) => void;
@@ -15,9 +15,9 @@ export interface EventConnection {
 	close: () => Promise<void>;
 }
 
-export async function connectEvents(handlers: EventHandlers): Promise<EventConnection> {
+export function connectEvents(handlers: EventHandlers): EventConnection {
 	const connection: HubConnection = new HubConnectionBuilder()
-		.withUrl('/hubs/events')
+		.withUrl('/hubs/events', { transport: HttpTransportType.WebSockets, skipNegotiation: true })
 		.withAutomaticReconnect()
 		.build();
 
@@ -30,12 +30,25 @@ export async function connectEvents(handlers: EventHandlers): Promise<EventConne
 
 	connection.on('Stats', (id, cpu, memory, limit) => handlers.onStats?.(id, cpu, memory, limit));
 
-	await connection.start();
+	// Live updates are an enhancement: never make the page wait for, or fail on, the hub.
+	const started = connection.start().then(
+		() => true,
+		(e) => {
+			console.warn('Live updates unavailable', e);
+			return false;
+		}
+	);
+
+	async function invoke(method: string, argument: string) {
+		if (await started) {
+			await connection.invoke(method, argument);
+		}
+	}
 
 	return {
-		subscribeOperation: (operationId) => connection.invoke('SubscribeOperation', operationId),
-		subscribeStats: (workspaceId) => connection.invoke('SubscribeStats', workspaceId),
-		unsubscribeStats: (workspaceId) => connection.invoke('UnsubscribeStats', workspaceId),
+		subscribeOperation: (operationId) => invoke('SubscribeOperation', operationId),
+		subscribeStats: (workspaceId) => invoke('SubscribeStats', workspaceId),
+		unsubscribeStats: (workspaceId) => invoke('UnsubscribeStats', workspaceId),
 		close: () => connection.stop()
 	};
 }

@@ -34,7 +34,7 @@ Connecting VS Code also depends on the host's own `sshd` and on the user editing
 **Non-goals**
 - Writing the Unraid or Portainer templates themselves (later; this spec only makes the image ready).
 - Multi-user accounts. One admin password is enough.
-- Automatic same-path translation (see §3.4: only a manual override for now).
+- Automatic detection of the host path (§3.4 is a manual setting).
 
 ## 3. Design
 
@@ -90,18 +90,15 @@ The one-click `vscode://` link still uses the alias (`devhangar` by default, edi
 
 > **Security note.** The Docker socket is root-equivalent on the host, so anyone with a key here has the same power as anyone with the web UI. The embedded server separates DevHangar from the user's own accounts, but it does not reduce the blast radius. It is also covered by authentication (§3.5).
 
-### 3.4 Same-path rule: manual override
+### 3.4 Same-path rule: host path override
 
-The existing startup self-check (DESIGN §5.2) stays and is extended: when it fails, it reports the host path it detected (from `docker inspect` on itself) next to the configured one.
+The existing startup self-check (DESIGN §5.2) stays. For templates that cannot mount the data directory at the same path on both sides, there is an override:
 
-New optional setting **`DEVHANGAR_HOST_DATA_DIR`**: the data directory's path *on the host*, for when it differs from the in-container `DEVHANGAR_DATA_DIR`. When set, DevHangar rewrites the paths it passes to Docker (bind-mount sources, `--workspace-mount`, config file locations) from the container prefix to the host prefix.
-
-Known limits, to confirm in a spike before this is promised:
-
-- `devcontainer up` computes some mount sources itself from `--workspace-folder`. `--workspace-mount` can override the main one, but mounts that a `devcontainer.json` writes with `${localWorkspaceFolder}` resolve to the container path and would be wrong.
-- Relative paths in compose-based configs (M5) have the same problem.
-
-Until the spike passes, the template instructions simply tell users to use the same path on both sides.
+- **`DEVHANGAR_HOST_DATA_DIR`**: the data directory's path *on the host*. **`DEVHANGAR_DATA_DIR`** is then the path of the mount *inside* the container.
+- **Mechanism.** The entrypoint makes the host path exist inside the container as a link to the real mount (`ln -s <mount> <host path>`) and runs DevHangar with the host path as its data directory. Nothing is rewritten: every path handed to Docker and the devcontainer CLI is already the host's path, and it also resolves in the container.
+- **Why a link and not path rewriting.** Rewriting only the main workspace mount would leave `${localWorkspaceFolder}` mounts in a `devcontainer.json`, Compose-relative paths and the updater's data mount pointing at the wrong place. With the link they all work.
+- **Needs the root start** (`PUID`/`PGID`), because creating the link needs it. A container started with an explicit user ignores the variable and says so in its log.
+- **Verified** with the real devcontainer CLI: the workspace is bind-mounted from the host path, a `${localWorkspaceFolder}/marker` mount resolves, and the self-check passes. `docker/test-entrypoint.sh` covers the entrypoint side.
 
 ### 3.5 Authentication
 
@@ -148,7 +145,7 @@ Minimal template: image, port 8080, port 2222, `/var/run/docker.sock`, the data 
 | **P2** | Managed git keys *(built)* | `SshKey` credential kind, generate and import, public key display, agent made optional | Clone a private repo over SSH with no agent mounted. |
 | **P3** | Authentication *(built)* | Password hash, setup token, session middleware, websocket coverage, opt-out, reset | The UI and API reject unauthenticated requests; setup works from a fresh container; `DEVHANGAR_AUTH=disabled` restores today's behavior. |
 | **P4** | Embedded SSH *(built)* | `sshd` supervision, generated config and host key, authorized-key management, config snippet, mode setting | From a PC with no prior setup: add a key in the UI, paste the snippet, and open a workspace in VS Code. |
-| **P5** | Path override | Spike, then `DEVHANGAR_HOST_DATA_DIR` rewriting for the cases the spike proves | A workspace runs with different host and container paths for the supported configs. |
+| **P5** | Path override *(built)* | `DEVHANGAR_HOST_DATA_DIR` through a link made by the entrypoint (§3.4) | A workspace runs with different host and container paths. |
 | **P6** | Templates | Unraid XML and Portainer template, outside this repo or under `deploy/` | Install from each, with no script. |
 
 P1–P3 are independent of the SSH decisions. P4 needs a short spike first (below).
@@ -157,7 +154,7 @@ P1–P3 are independent of the SSH decisions. P4 needs a short spike first (belo
 
 1. **Embedded sshd + Remote-SSH + attach.** Confirm that VS Code Remote-SSH connects to a non-root `sshd` in the container, installs its server under `HOME`, and that Dev Containers attach works through the container's Docker CLI. Also confirm the nested `vscode://` link with an alias that has a non-default port (the port lives in the config snippet, not the link).
 2. **Image compatibility.** The VS Code server needs glibc, `tar` and `curl` or `wget` on the remote. The Debian-based base image likely has them, but this must be checked.
-3. **Path override.** See §3.4.
+3. **Path override.** Resolved by the link approach (§3.4); Compose-based devcontainers (M5) are not tested with it.
 4. **Upgrading existing installs.** Auth defaults to required, so the first start after upgrade shows the setup screen. The install script and compose file should print a note, or set `DEVHANGAR_AUTH=disabled` explicitly for existing installs. To decide.
 5. **Unraid specifics.** Unraid's default `99:100` user and its `/mnt/user` shfs paths with bind mounts and Docker. Test on real hardware before publishing.
 

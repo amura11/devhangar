@@ -26,6 +26,8 @@ services:
       DEVHANGAR_SSH_PORT: ${DEVHANGAR_SSH_PORT:-2222}
       DEVHANGAR_AUTH: ${DEVHANGAR_AUTH:-required}
       DEVHANGAR_DATA_DIR: ${DEVHANGAR_DATA_DIR:?set DEVHANGAR_DATA_DIR}
+      # Only needed when the volume line below cannot use the same path on both sides.
+      DEVHANGAR_HOST_DATA_DIR: ${DEVHANGAR_HOST_DATA_DIR:-}
       DEVHANGAR_UPDATER_IMAGE: ${DEVHANGAR_UPDATER_IMAGE:-}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

@@ -148,6 +148,6 @@ public sealed class SelfCheckService(
 
     private string SamePathHint(string directory)
     {
-        return $"The Docker daemon does not see {directory} the way DevHangar does. Mount DEVHANGAR_DATA_DIR ({options.DataDir}) at the same absolute path inside and outside the container.";
+        return $"The Docker daemon does not see {directory} the way DevHangar does. Mount DEVHANGAR_DATA_DIR ({options.DataDir}) at the same absolute path inside and outside the container, or set DEVHANGAR_HOST_DATA_DIR to its path on the host.";
     }
 }

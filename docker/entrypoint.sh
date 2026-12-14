@@ -108,6 +108,43 @@ owner_of() {
   fi
 }
 
+# When the data directory is mounted at a different path than it has on the host (DEVHANGAR_HOST_DATA_DIR), the
+# Docker daemon would look for the wrong folder when DevHangar asks it to bind-mount a workspace. So make the host's
+# path exist in here too, as a link to the real mount, and run DevHangar with that path as its data directory.
+# Every path DevHangar hands to Docker and the devcontainer CLI is then the same on both sides.
+link_host_data_directory() {
+  if [ -z "${DEVHANGAR_HOST_DATA_DIR:-}" ] || [ "$DEVHANGAR_HOST_DATA_DIR" = "${DEVHANGAR_DATA_DIR:-}" ]; then
+    return
+  fi
+
+  case "$DEVHANGAR_HOST_DATA_DIR" in
+    /*) ;;
+    *)
+      echo "entrypoint: DEVHANGAR_HOST_DATA_DIR must be an absolute path, got '$DEVHANGAR_HOST_DATA_DIR'" >&2
+      exit 1
+      ;;
+  esac
+
+  if [ -z "${DEVHANGAR_DATA_DIR:-}" ]; then
+    echo "entrypoint: DEVHANGAR_HOST_DATA_DIR needs DEVHANGAR_DATA_DIR, the path of the mount in this container" >&2
+    exit 1
+  fi
+
+  if [ -e "$DEVHANGAR_HOST_DATA_DIR" ] && [ ! -L "$DEVHANGAR_HOST_DATA_DIR" ]; then
+    echo "entrypoint: $DEVHANGAR_HOST_DATA_DIR already exists in the container and is not a link, so it cannot stand in for the data directory" >&2
+    exit 1
+  fi
+
+  mkdir -p "$(dirname "$DEVHANGAR_HOST_DATA_DIR")"
+  ln -sfn "$DEVHANGAR_DATA_DIR" "$DEVHANGAR_HOST_DATA_DIR"
+
+  echo "entrypoint: $DEVHANGAR_HOST_DATA_DIR is linked to $DEVHANGAR_DATA_DIR; using it as the data directory"
+
+  mounted_data_dir="$DEVHANGAR_DATA_DIR"
+  DEVHANGAR_DATA_DIR="$DEVHANGAR_HOST_DATA_DIR"
+  export DEVHANGAR_DATA_DIR
+}
+
 # The home defaults to a directory inside the data directory, so docker logins and tool config survive
 # the container being recreated.
 resolve_root_home() {
@@ -129,13 +166,15 @@ prepare_data_directory() {
     return
   fi
 
-  mkdir -p "$DEVHANGAR_DATA_DIR" "$HOME"
+  real_directory="${mounted_data_dir:-$DEVHANGAR_DATA_DIR}"
+
+  mkdir -p "$real_directory" "$HOME"
 
   wanted="$run_uid:$run_gid"
 
-  if [ "$(owner_of "$DEVHANGAR_DATA_DIR")" != "$wanted" ]; then
-    echo "entrypoint: giving $DEVHANGAR_DATA_DIR to $wanted"
-    chown -R -h "$wanted" "$DEVHANGAR_DATA_DIR"
+  if [ "$(owner_of "$real_directory")" != "$wanted" ]; then
+    echo "entrypoint: giving $real_directory to $wanted"
+    chown -R -h "$wanted" "$real_directory"
   fi
 
   if [ "$(owner_of "$HOME")" != "$wanted" ]; then
@@ -171,6 +210,7 @@ run_as_root() {
     exit 1
   fi
 
+  link_host_data_directory
   resolve_root_home
   current_uid="$run_uid"
   current_gid="$run_gid"
@@ -194,6 +234,10 @@ is_number() {
 
 if [ "$current_uid" = "0" ]; then
   run_as_root "$@"
+fi
+
+if [ -n "${DEVHANGAR_HOST_DATA_DIR:-}" ]; then
+  echo "entrypoint: DEVHANGAR_HOST_DATA_DIR is ignored because the container was not started as root. Start it as root with PUID/PGID, or mount the data directory at the same path as on the host." >&2
 fi
 
 ensure_writable_home

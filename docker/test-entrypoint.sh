@@ -67,6 +67,23 @@ if [[ -n "$socket_gid" ]]; then
   expect_contains "the Docker socket's group is added" "$output" "$socket_gid"
 fi
 
+link_args=(-e PUID=99 -e PGID=100 -e DEVHANGAR_DATA_DIR=/srv/dh -e DEVHANGAR_HOST_DATA_DIR=/mnt/host/dh -v "$VOLUME:/srv/dh")
+
+output="$(run_entrypoint "${link_args[@]}" "$IMAGE" sh -c 'echo "DATA=$DEVHANGAR_DATA_DIR"; echo "HOME=$HOME"; readlink /mnt/host/dh; touch /mnt/host/dh/via-link && stat -c "%u:%g" /srv/dh/via-link' 2>&1)"
+expect_contains "the host path becomes the data directory" "$output" "DATA=/mnt/host/dh"
+expect_contains "the home follows the host path" "$output" "HOME=/mnt/host/dh/home"
+expect_contains "the host path is a link to the mount" "$output" "/srv/dh"
+expect_contains "files written through the link land in the mount as PUID:PGID" "$output" "99:100"
+
+output="$(run_entrypoint -e PUID=99 -e PGID=100 -e DEVHANGAR_DATA_DIR=/srv/dh -e DEVHANGAR_HOST_DATA_DIR=relative/path "$IMAGE" true 2>&1 || true)"
+expect_contains "a relative host path is rejected" "$output" "must be an absolute path"
+
+output="$(run_entrypoint -e PUID=99 -e PGID=100 -e DEVHANGAR_HOST_DATA_DIR=/mnt/host/dh "$IMAGE" true 2>&1 || true)"
+expect_contains "a host path without a data directory is rejected" "$output" "needs DEVHANGAR_DATA_DIR"
+
+output="$(run_entrypoint --user 1234:5678 -e DEVHANGAR_DATA_DIR=/tmp -e DEVHANGAR_HOST_DATA_DIR=/mnt/host/dh "$IMAGE" true 2>&1 || true)"
+expect_contains "a given user is told the host path is ignored" "$output" "DEVHANGAR_HOST_DATA_DIR is ignored"
+
 output="$(run_entrypoint -e PUID=abc "$IMAGE" true 2>&1 || true)"
 expect_contains "a non-numeric PUID is rejected" "$output" "must be numbers"
 

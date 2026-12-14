@@ -63,6 +63,7 @@ You don't need to clone the repo. Set these in `.env`:
 |---|---|
 | `DEVHANGAR_DATA_DIR` | The data directory. Must be an absolute path (no `~`). It is mounted at the same path inside the container (the [same-path rule](docs/DESIGN.md)). |
 | `PUID` / `PGID` | The user and group id DevHangar runs as (default `1000`/`1000`; Unraid uses `99`/`100`). The container starts as root, gives the data directory to that user on first start, joins the group that owns the Docker socket, then drops to that user. No host user or `docker` group id is needed. |
+| `DEVHANGAR_HOST_DATA_DIR` | Only if the data directory is mounted at a different path than it has on the host (some NAS templates do this). Set it to the host's path and `DEVHANGAR_DATA_DIR` to the mount path inside the container. The entrypoint links the host path to the mount and runs DevHangar with it, so Docker finds the files. Needs the default root start (`PUID`/`PGID`). |
 | `DEVHANGAR_HOME` | Home directory for that user. Empty (the default) means `home` inside the data directory, so docker logins and tool config are kept and backed up with the data. |
 | `DEVHANGAR_ADMIN_PASSWORD` | Optional login password. Empty means you create one in the browser with the setup token from the container log. See [Security](#security). |
 | `DEVHANGAR_SSH_PORT` | Port of the built-in SSH server for VS Code (default `2222`; `0` turns it off). The compose file publishes the same port on the host. |

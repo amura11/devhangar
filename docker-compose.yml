@@ -8,12 +8,17 @@ services:
       context: .
       dockerfile: docker/Dockerfile
     restart: unless-stopped
-    user: "${DEVHANGAR_UID:-1000}:${DOCKER_GID:?set DOCKER_GID to the host docker group id}"
     ports:
       - "${DEVHANGAR_BIND:-0.0.0.0}:8080:8080"
     environment:
-      # "/" means no home: the entrypoint then falls back to a temporary directory
-      HOME: ${DEVHANGAR_HOME:-/}
+      # The container starts as root, fixes ownership of the data directory, then runs as PUID:PGID.
+      # It also joins the group that owns the Docker socket by itself.
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      # Empty means a "home" folder inside the data directory.
+      DEVHANGAR_HOME: ${DEVHANGAR_HOME:-}
+      # Off in the image; compose users usually want DevHangar to update itself from Settings.
+      DEVHANGAR_SELF_UPDATE: ${DEVHANGAR_SELF_UPDATE:-true}
       DEVHANGAR_DATA_DIR: ${DEVHANGAR_DATA_DIR:?set DEVHANGAR_DATA_DIR}
       DEVHANGAR_SSH_AUTH_SOCK: /ssh-agent.sock
       DEVHANGAR_UPDATER_IMAGE: ${DEVHANGAR_UPDATER_IMAGE:-}

@@ -61,10 +61,10 @@ You don't need to clone the repo. Set these in `.env`:
 
 | Variable | Purpose |
 |---|---|
-| `DEVHANGAR_DATA_DIR` | The data directory. Must be an absolute path (no `~`) and writable by `DEVHANGAR_UID`. It is mounted at the same path inside the container (the [same-path rule](docs/DESIGN.md)). |
-| `DEVHANGAR_HOME` | Home directory for the user, normally `$DEVHANGAR_DATA_DIR/home`, so it is visible in the container and backed up with the data. Leave it empty to use a temporary directory; docker logins and tool config are then lost when the container is recreated. |
-| `DOCKER_GID` | Group id of the host's `docker` group: `getent group docker \| cut -d: -f3`. |
-| `DEVHANGAR_UID` | Id of the user to run as (`id -u devhangar`). It must own the data directory. The image adds the missing `/etc/passwd` entry itself, so any id works. |
+| `DEVHANGAR_DATA_DIR` | The data directory. Must be an absolute path (no `~`). It is mounted at the same path inside the container (the [same-path rule](docs/DESIGN.md)). |
+| `PUID` / `PGID` | The user and group id DevHangar runs as (default `1000`/`1000`; Unraid uses `99`/`100`). The container starts as root, gives the data directory to that user on first start, joins the group that owns the Docker socket, then drops to that user. No host user or `docker` group id is needed. |
+| `DEVHANGAR_HOME` | Home directory for that user. Empty (the default) means `home` inside the data directory, so docker logins and tool config are kept and backed up with the data. |
+| `DEVHANGAR_SELF_UPDATE` | `true` lets DevHangar replace itself from Settings. The image defaults to `false`, so tools that manage the container (Unraid, Portainer, Watchtower) stay in charge; the compose file and `.env.example` turn it on. Checking for a new version works either way. |
 | `DEVHANGAR_BIND` | Address to listen on (default all interfaces). Set it to your LAN or Tailscale IP. |
 | `SSH_AGENT_SOCKET` | Path of the host's SSH agent socket. It must exist before you start, or Docker creates a directory in its place. On a headless host, run `loginctl enable-linger $USER` and a systemd user ssh-agent. |
 | `DEVHANGAR_IMAGE` | Image to run (default `ghcr.io/amura11/devhangar:latest`). |

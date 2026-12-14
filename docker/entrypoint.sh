@@ -1,6 +1,13 @@
 #!/bin/sh
-# DevHangar runs as whatever "user: uid:gid" the compose file gives it, and that uid usually has no
-# entry in the image's /etc/passwd. Tools that look up the current user then fail: the devcontainer
+# Two ways to start:
+#
+#   As root (the default for templates): PUID and PGID say who to run as. The entrypoint makes sure that user
+#   exists, owns the data directory, can reach the Docker socket and has a writable home, then drops privileges.
+#
+#   As a given user ("user: uid:gid" in compose, or docker run --user): nothing can be changed, so it only
+#   works around the problems below and runs as that user.
+#
+# A user given that way usually has no entry in the image's /etc/passwd. Tools that look up the current user then fail: the devcontainer
 # CLI runs `id -u -n` and ssh refuses to run with "No user exists for uid". So add entries for the
 # current uid and gid when they are missing, then start the app.
 #
@@ -13,6 +20,12 @@ GROUP_FILE="${DEVHANGAR_GROUP_FILE:-/etc/group}"
 
 current_uid="$(id -u)"
 current_gid="$(id -g)"
+
+DOCKER_SOCKET="${DEVHANGAR_DOCKER_SOCKET:-/var/run/docker.sock}"
+
+# The group entry is called "docker" for a given user (its gid is normally the host docker group)
+# and "devhangar" when PUID/PGID are used.
+GROUP_BASE_NAME=docker
 
 # Files DevHangar creates are shared with the host group that owns the data directory.
 umask 0002
@@ -62,7 +75,7 @@ add_group_entry() {
     return
   fi
 
-  group_name="$(free_name "$GROUP_FILE" docker "$current_gid")"
+  group_name="$(free_name "$GROUP_FILE" "$GROUP_BASE_NAME" "$current_gid")"
   echo "$group_name:x:$current_gid:" >>"$GROUP_FILE"
 }
 
@@ -80,6 +93,108 @@ add_user_entry() {
   home_directory="${HOME:-/}"
   echo "$user_name:x:$current_uid:$current_gid:DevHangar:$home_directory:/usr/sbin/nologin" >>"$PASSWD_FILE"
 }
+
+# Prints the group id that owns the Docker socket, or nothing when there is no socket.
+docker_socket_gid() {
+  if [ -S "$DOCKER_SOCKET" ]; then
+    stat -c %g "$DOCKER_SOCKET"
+  fi
+}
+
+# Prints "uid:gid" of a path, or nothing when it does not exist.
+owner_of() {
+  if [ -e "$1" ]; then
+    stat -c %u:%g "$1"
+  fi
+}
+
+# The home defaults to a directory inside the data directory, so docker logins and tool config survive
+# the container being recreated.
+resolve_root_home() {
+  if [ -n "${DEVHANGAR_HOME:-}" ]; then
+    HOME="$DEVHANGAR_HOME"
+  elif [ -n "${DEVHANGAR_DATA_DIR:-}" ]; then
+    HOME="$DEVHANGAR_DATA_DIR/home"
+  else
+    HOME="/tmp/devhangar-home-$run_uid"
+  fi
+
+  export HOME
+}
+
+# A full recursive chown walks every cloned file, so it only happens when the top of the data directory has
+# the wrong owner (first start, or PUID/PGID changed). Otherwise only the data directory and the home are checked.
+prepare_data_directory() {
+  if [ -z "${DEVHANGAR_DATA_DIR:-}" ]; then
+    return
+  fi
+
+  mkdir -p "$DEVHANGAR_DATA_DIR" "$HOME"
+
+  wanted="$run_uid:$run_gid"
+
+  if [ "$(owner_of "$DEVHANGAR_DATA_DIR")" != "$wanted" ]; then
+    echo "entrypoint: giving $DEVHANGAR_DATA_DIR to $wanted"
+    chown -R -h "$wanted" "$DEVHANGAR_DATA_DIR"
+  fi
+
+  if [ "$(owner_of "$HOME")" != "$wanted" ]; then
+    chown -R -h "$wanted" "$HOME"
+  fi
+}
+
+# The user needs its own group plus the one that owns the Docker socket. Group 0 is only used when the socket
+# really belongs to it; the socket is the thing that has to be reachable.
+supplementary_groups() {
+  socket_gid="$(docker_socket_gid)"
+
+  if [ -z "$socket_gid" ]; then
+    echo "entrypoint: no Docker socket at $DOCKER_SOCKET, so workspaces cannot be managed" >&2
+    echo "$run_gid"
+    return
+  fi
+
+  if [ "$socket_gid" = "$run_gid" ]; then
+    echo "$run_gid"
+    return
+  fi
+
+  echo "$run_gid,$socket_gid"
+}
+
+run_as_root() {
+  run_uid="${PUID:-1000}"
+  run_gid="${PGID:-1000}"
+
+  if ! is_number "$run_uid" || ! is_number "$run_gid"; then
+    echo "entrypoint: PUID and PGID must be numbers, got '$run_uid' and '$run_gid'" >&2
+    exit 1
+  fi
+
+  resolve_root_home
+  current_uid="$run_uid"
+  current_gid="$run_gid"
+  GROUP_BASE_NAME=devhangar
+
+  add_group_entry
+  add_user_entry
+  prepare_data_directory
+
+  groups="$(supplementary_groups)"
+
+  exec setpriv --reuid="$run_uid" --regid="$run_gid" --groups="$groups" -- "$@"
+}
+
+is_number() {
+  case "$1" in
+    '' | *[!0-9]*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+if [ "$current_uid" = "0" ]; then
+  run_as_root "$@"
+fi
 
 ensure_writable_home
 add_group_entry

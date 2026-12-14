@@ -71,7 +71,13 @@ static DevHangarOptions ReadOptions(IConfiguration configuration)
         DevcontainerCli = configuration["DEVHANGAR_DEVCONTAINER_CLI"] ?? "devcontainer",
         Version = configuration["DEVHANGAR_VERSION"] ?? "dev",
         UpdaterImage = configuration["DEVHANGAR_UPDATER_IMAGE"],
+        SelfUpdateEnabled = IsTurnedOn(configuration["DEVHANGAR_SELF_UPDATE"]),
     };
+}
+
+static bool IsTurnedOn(string? value)
+{
+    return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) || value == "1";
 }
 
 public partial class Program;

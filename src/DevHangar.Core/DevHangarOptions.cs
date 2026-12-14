@@ -22,4 +22,10 @@ public class DevHangarOptions
     /// The updater helper's image. Null derives it from DevHangar's own image name by adding "-updater".
     /// </summary>
     public string? UpdaterImage { get; set; }
+
+    /// <summary>
+    /// Whether DevHangar may replace itself. Checking for a new version works either way. The deployed image turns
+    /// this off unless DEVHANGAR_SELF_UPDATE is set, because Unraid, Portainer and similar tools manage the container.
+    /// </summary>
+    public bool SelfUpdateEnabled { get; set; } = true;
 }

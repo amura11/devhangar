@@ -396,10 +396,11 @@ services:
   devhangar:
     image: ghcr.io/<you>/devhangar:latest
     restart: unless-stopped
-    user: "${DEVHANGAR_UID}:${DOCKER_GID}"   # owner of the data dir (a dedicated user by default) + the host's docker group
     ports:
       - "8080:8080"           # or bind to the Tailscale IP: "100.x.y.z:8080:8080"
     environment:
+      PUID: 1000                # runs as this user after fixing ownership; see PORTABLE_DEPLOYMENT.md
+      PGID: 1000
       DEVHANGAR_DATA_DIR: /srv/devhangar
       DEVHANGAR_SSH_AUTH_SOCK: /ssh-agent.sock
     volumes:
@@ -408,7 +409,7 @@ services:
       - /run/user/1000/ssh-agent.socket:/ssh-agent.sock  # host-specific; adjust per host
 ```
 
-All host-specific values (data path, socket paths, UID/GID) are compose variables documented in the README. DevHangar's code has no host-specific values.
+Packaging for Unraid, Portainer and plain `docker run` is specified in [PORTABLE_DEPLOYMENT.md](PORTABLE_DEPLOYMENT.md). All host-specific values (data path, socket paths, UID/GID) are compose variables documented in the README. DevHangar's code has no host-specific values.
 
 ### 13.3 Host notes
 - **Architecture:** DevHangar shows each workspace image's architecture and warns when a container runs under emulation, for example amd64-only images on an arm64 host.

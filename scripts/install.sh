@@ -269,7 +269,6 @@ docker compose version >/dev/null 2>&1 || fail "The Docker Compose plugin is mis
 
 LOGIN_USER="${SUDO_USER:-$(id -un)}"
 LOGIN_UID="$(id -u "$LOGIN_USER")"
-docker_gid="$(getent group docker | cut -d: -f3 || true)"
 
 default_socket="/run/user/${LOGIN_UID}/ssh-agent.socket"
 if [[ -S "${XDG_RUNTIME_DIR:-/nonexistent}/ssh-agent.socket" ]]; then
@@ -302,9 +301,6 @@ if [[ "${DEVHANGAR_CREATE_HOME:-}" == y ]] || { [[ "${DEVHANGAR_CREATE_HOME:-}" 
   DEVHANGAR_HOME="$DEVHANGAR_DATA_DIR/home"
 fi
 
-DOCKER_GID="${DOCKER_GID:-}"
-ask DOCKER_GID "Group id of the docker group" "${docker_gid:-999}"
-
 DEVHANGAR_BIND="${DEVHANGAR_BIND:-}"
 ask DEVHANGAR_BIND "Address to listen on (use your LAN or Tailscale IP; there is no login)" "0.0.0.0"
 
@@ -319,7 +315,6 @@ require_absolute "Data directory" "$DEVHANGAR_DATA_DIR"
 require_absolute "SSH agent socket" "$SSH_AGENT_SOCKET"
 
 [[ -z "$DEVHANGAR_UID" || "$DEVHANGAR_UID" =~ ^[0-9]+$ ]] || fail "User id must be a number"
-[[ "$DOCKER_GID" =~ ^[0-9]+$ ]] || fail "Docker group id must be a number"
 
 say ""
 resolve_service_user
@@ -357,9 +352,10 @@ umask 077
 cat >"$env_file" <<ENV
 # Written by scripts/install.sh. Edit freely.
 DEVHANGAR_DATA_DIR=$DEVHANGAR_DATA_DIR
-DEVHANGAR_UID=$DEVHANGAR_UID
+PUID=$DEVHANGAR_UID
+PGID=$SERVICE_GID
 DEVHANGAR_HOME=$DEVHANGAR_HOME
-DOCKER_GID=$DOCKER_GID
+DEVHANGAR_SELF_UPDATE=true
 DEVHANGAR_BIND=$DEVHANGAR_BIND
 SSH_AGENT_SOCKET=$SSH_AGENT_SOCKET
 DEVHANGAR_IMAGE=$DEVHANGAR_IMAGE

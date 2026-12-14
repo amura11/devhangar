@@ -104,6 +104,8 @@ task release -- 0.2.0        # tags v0.2.0 and pushes the tag; CI builds and pub
 
 Give the version without a leading `v`; the task adds it. Use `0.2.0-rc.1` for a pre-release.
 
+The task refuses to run if the working tree is dirty or if `HEAD` isn't on any remote branch (an unpushed commit), because CI would build the tag without it. To release anyway, run `task release ALLOW_UNPUSHED=true -- 0.2.0`.
+
 ## Updating
 
 **Settings → Updates** shows the running version and checks the registry for a newer image of the tag you run. **Update now** replaces the container for you. It backs up the database first and rolls back automatically if the new version doesn't become healthy. Checking only notifies. Automatic installs are off unless you turn them on and choose a time window. Details in [docs/DESIGN.md §13.4](docs/DESIGN.md).

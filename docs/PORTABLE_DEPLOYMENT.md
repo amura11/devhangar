@@ -146,7 +146,7 @@ Minimal template: image, port 8080, port 2222, `/var/run/docker.sock`, the data 
 | **P3** | Authentication *(built)* | Password hash, setup token, session middleware, websocket coverage, opt-out, reset | The UI and API reject unauthenticated requests; setup works from a fresh container; `DEVHANGAR_AUTH=disabled` restores today's behavior. |
 | **P4** | Embedded SSH *(built)* | `sshd` supervision, generated config and host key, authorized-key management, config snippet, mode setting | From a PC with no prior setup: add a key in the UI, paste the snippet, and open a workspace in VS Code. |
 | **P5** | Path override *(built)* | `DEVHANGAR_HOST_DATA_DIR` through a link made by the entrypoint (§3.4) | A workspace runs with different host and container paths. |
-| **P6** | Templates | Unraid XML and Portainer template, outside this repo or under `deploy/` | Install from each, with no script. |
+| **P6** | Templates *(drafts in `deploy/`, untested on the platforms)* | Unraid XML and Portainer template, outside this repo or under `deploy/` | Install from each, with no script. |
 
 P1–P3 are independent of the SSH decisions. P4 needs a short spike first (below).
 

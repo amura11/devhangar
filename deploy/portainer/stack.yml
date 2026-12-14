@@ -1,0 +1,21 @@
+# DRAFT, not tested in Portainer yet.
+# Portainer: Stacks -> Add stack -> Web editor (or Repository, with this file), then fill in the environment
+# variables. DEVHANGAR_DATA_DIR is required and is used on both sides of the volume (same-path rule).
+services:
+  devhangar:
+    image: ${DEVHANGAR_IMAGE:-ghcr.io/amura11/devhangar:latest}
+    restart: unless-stopped
+    ports:
+      - "${DEVHANGAR_BIND:-0.0.0.0}:8080:8080"
+      - "${DEVHANGAR_BIND:-0.0.0.0}:${DEVHANGAR_SSH_PORT:-2222}:${DEVHANGAR_SSH_PORT:-2222}"
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      DEVHANGAR_DATA_DIR: ${DEVHANGAR_DATA_DIR:?set DEVHANGAR_DATA_DIR to a folder on the host}
+      DEVHANGAR_ADMIN_PASSWORD: ${DEVHANGAR_ADMIN_PASSWORD:-}
+      DEVHANGAR_SSH_PORT: ${DEVHANGAR_SSH_PORT:-2222}
+      # Portainer or Watchtower should update the container, not DevHangar itself.
+      DEVHANGAR_SELF_UPDATE: ${DEVHANGAR_SELF_UPDATE:-false}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${DEVHANGAR_DATA_DIR}:${DEVHANGAR_DATA_DIR}

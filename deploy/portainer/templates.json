@@ -1,0 +1,25 @@
+{
+  "version": "3",
+  "templates": [
+    {
+      "type": 3,
+      "title": "DevHangar",
+      "description": "Create, run and connect to devcontainer workspaces from a web UI, with a built-in SSH server for VS Code. Mounts the Docker socket: set a password.",
+      "note": "Draft, not tested in Portainer yet. Open the web UI on port 8080 and sign in with the admin password, or with the setup token printed in the container log.",
+      "categories": ["development"],
+      "platform": "linux",
+      "logo": "https://raw.githubusercontent.com/amura11/devhangar/main/web/static/brand/logo-mark.svg",
+      "repository": {
+        "url": "https://github.com/amura11/devhangar",
+        "stackfile": "deploy/portainer/stack.yml"
+      },
+      "env": [
+        { "name": "DEVHANGAR_DATA_DIR", "label": "Data directory on the host (used on both sides)", "default": "/srv/devhangar" },
+        { "name": "PUID", "label": "User id that owns the data", "default": "1000" },
+        { "name": "PGID", "label": "Group id that owns the data", "default": "1000" },
+        { "name": "DEVHANGAR_ADMIN_PASSWORD", "label": "Admin password (empty: use the setup token from the log)" },
+        { "name": "DEVHANGAR_BIND", "label": "Address to listen on (a LAN or Tailscale IP)", "default": "0.0.0.0" }
+      ]
+    }
+  ]
+}

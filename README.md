@@ -86,6 +86,18 @@ DevHangar runs its own SSH server (port 2222, published by the compose file), se
 
 The server only accepts keys, only for the user DevHangar runs as, and its host key lives in the data directory, so it survives updates. Set `DEVHANGAR_SSH_PORT=0` to turn it off and use the host's own `sshd` instead: then set the **SSH host alias** under Settings to the host name in your `~/.ssh/config`. Anyone with an allowed key has the same power as someone signed in to the web UI. To build the image from source instead of pulling it, clone the repo and use `docker compose up -d --build`.
 
+### Unraid, Portainer and plain `docker run`
+
+The image is self-contained: it needs only the Docker socket, the data directory, `PUID`/`PGID` and the two ports. Draft templates (not yet tested on those platforms, not published) are in [deploy/](deploy/): an Unraid template, a Portainer stack and a Portainer app template file. Plain `docker run`:
+
+```
+docker run -d --name devhangar --restart unless-stopped \
+  -p 8080:8080 -p 2222:2222 \
+  -e PUID=1000 -e PGID=1000 -e DEVHANGAR_DATA_DIR=/srv/devhangar \
+  -v /srv/devhangar:/srv/devhangar -v /var/run/docker.sock:/var/run/docker.sock \
+  ghcr.io/amura11/devhangar:latest
+```
+
 ### Security
 
 Access to the Docker socket is root-equivalent on the host, so anyone who can reach the UI controls the machine. DevHangar therefore asks for a password:

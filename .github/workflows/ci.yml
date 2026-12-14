@@ -1,7 +1,13 @@
 # Checks every push and pull request with the same `task check` you run locally.
-# Pushes to main and version tags then publish both images to GHCR:
+# Both images are published to GHCR:
 #   ghcr.io/<owner>/devhangar          the app
 #   ghcr.io/<owner>/devhangar-updater  the helper that replaces the app container when it updates itself
+#
+# Channels (the git tag is the single source of truth for the version, see `task release`):
+#   vX.Y.Z tag      -> X.Y.Z, X.Y, X (not for 0.x) and latest. Stable releases only.
+#   vX.Y.Z-rc.1 tag -> X.Y.Z-rc.1 only; never moves latest.
+#   push to main    -> edge and sha-<commit>.
+#   nightly (cron)  -> nightly, built from main.
 name: CI
 
 on:
@@ -9,6 +15,8 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  schedule:
+    - cron: "17 3 * * *"
 
 permissions:
   contents: read
@@ -42,7 +50,7 @@ jobs:
 
   publish:
     needs: check
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -56,6 +64,8 @@ jobs:
             dockerfile: docker/Dockerfile.updater
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Work out the image name and version
         id: names
@@ -65,7 +75,12 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           else
-            echo "version=main-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+            base="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v0.0.0)"
+            channel="edge"
+            if [[ "${GITHUB_EVENT_NAME}" == "schedule" ]]; then
+              channel="nightly"
+            fi
+            echo "version=${base#v}-${channel}.${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: docker/setup-qemu-action@v3
@@ -81,9 +96,12 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ steps.names.outputs.image }}
+          flavor: latest=false
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=sha,prefix=sha-
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
+            type=raw,value=edge,enable=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+            type=raw,value=nightly,enable=${{ github.event_name == 'schedule' }}
+            type=sha,prefix=sha-,enable=${{ !startsWith(github.ref, 'refs/tags/v') }}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}

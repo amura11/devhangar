@@ -244,7 +244,7 @@ Both methods below are supported, chosen per workspace.
 ### 7.1 Host SSH agent
 - Bind-mount the host's agent socket into DevHangar and point `DEVHANGAR_SSH_AUTH_SOCK` at it. DevHangar assumes no fixed path.
   - On Linux with a systemd user agent, the socket is usually `$XDG_RUNTIME_DIR/ssh-agent.socket` (for example `/run/user/1000/ssh-agent.socket`). The agent has to be running even when nobody is logged in, so enable lingering with `loginctl enable-linger <user>`.
-  - Socket permissions: the agent socket is owned by your user, so run the DevHangar container with that UID (`user: "1000:<docker-gid>"`) or another arrangement that can read the socket.
+  - Socket permissions: the agent socket is owned by your user, so DevHangar can only use it when it runs as that UID (`user: "<uid>:<docker-gid>"`) or another arrangement that can read the socket. When DevHangar runs as its own system user (the installer default), use HTTPS tokens instead.
   - Other hosts, such as Docker Desktop's `/run/host-services/ssh-auth.sock`, are just a different path in the compose file.
 - Alternative with no agent: mount a dedicated deploy key read-only and point `GIT_SSH_COMMAND` at it.
 - Clones and pulls run by DevHangar use the agent.
@@ -396,7 +396,7 @@ services:
   devhangar:
     image: ghcr.io/<you>/devhangar:latest
     restart: unless-stopped
-    user: "1000:${DOCKER_GID}"   # your UID (agent socket) + the host's docker group
+    user: "${DEVHANGAR_UID}:${DOCKER_GID}"   # owner of the data dir (a dedicated user by default) + the host's docker group
     ports:
       - "8080:8080"           # or bind to the Tailscale IP: "100.x.y.z:8080:8080"
     environment:

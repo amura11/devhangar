@@ -43,6 +43,11 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 
 WORKDIR /app
 COPY --from=api /out ./
+
+# The container runs as an arbitrary uid:gid from compose. The entrypoint adds passwd/group entries for it,
+# so /etc/passwd and /etc/group must be writable by that uid, which is not known at build time.
+RUN chmod 666 /etc/passwd /etc/group
+COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/devhangar-entrypoint
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     DEVHANGAR_VERSION=${VERSION}
 EXPOSE 8080
@@ -51,4 +56,5 @@ EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=3 \
   CMD curl -fsS http://localhost:8080/api/health || exit 1
 
-ENTRYPOINT ["dotnet", "DevHangar.Api.dll"]
+ENTRYPOINT ["devhangar-entrypoint"]
+CMD ["dotnet", "DevHangar.Api.dll"]

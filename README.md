@@ -29,7 +29,7 @@ curl -fsSL https://raw.githubusercontent.com/amura11/devhangar/main/scripts/inst
 
 The script asks where things should go, offering a default for each, then writes the files and starts DevHangar. Run it with `--yes` to accept every default, or `--no-start` to write the files without starting. Answers can also be preset with environment variables, e.g. `DEVHANGAR_DATA_DIR=/mnt/big/devhangar`. If you cloned the repo, run `scripts/install.sh` instead. If the repository is private, clone it and run the script from the checkout.
 
-DevHangar runs as its own user, a system user named `devhangar` that the script creates if it is missing. Set `DEVHANGAR_USER` to use another existing user, or `DEVHANGAR_UID` to choose the id of a new one. The script makes that user and its group own the data directory, and it offers to add you to that group so you can still read and edit the files (log out and back in afterwards). It is safe to run again: it reuses existing users and repairs the ownership and permissions of the data directory, so you can use it to fix a broken setup or to switch users. Set `DEVHANGAR_ADD_TO_GROUP=n` to skip the group question.
+DevHangar runs as its own user, a system user named `devhangar` that the script creates if it is missing. Set `DEVHANGAR_USER` to use another existing user, or `DEVHANGAR_UID` to choose the id of a new one. The script makes that user and its group own the data directory, and it offers to add you to that group so you can still read and edit the files (log out and back in afterwards). It is safe to run again: it reuses existing users and repairs the ownership and permissions of the data directory, so you can use it to fix a broken setup or to switch users. Set `DEVHANGAR_ADD_TO_GROUP=n` to skip the group question. It also creates a `home` directory inside the data directory for the user, so `docker login` credentials, buildx state and git config survive container restarts and updates. Set `DEVHANGAR_CREATE_HOME=n` to skip it, and DevHangar uses a temporary home instead.
 
 A system user cannot use your personal SSH agent. Clone private repositories over HTTPS with an access token, or run DevHangar as the user that owns the agent (`DEVHANGAR_USER=<your user>`).
 
@@ -44,7 +44,7 @@ Keep the config (compose file and `.env`) and the data in separate places:
 
 ```bash
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin --user-group devhangar
-sudo mkdir -p /opt/devhangar /srv/devhangar
+sudo mkdir -p /opt/devhangar /srv/devhangar /srv/devhangar/home
 sudo chown $USER /opt/devhangar
 sudo chown -R devhangar:devhangar /srv/devhangar
 sudo chmod -R g+rwX /srv/devhangar
@@ -62,6 +62,7 @@ You don't need to clone the repo. Set these in `.env`:
 | Variable | Purpose |
 |---|---|
 | `DEVHANGAR_DATA_DIR` | The data directory. Must be an absolute path (no `~`) and writable by `DEVHANGAR_UID`. It is mounted at the same path inside the container (the [same-path rule](docs/DESIGN.md)). |
+| `DEVHANGAR_HOME` | Home directory for the user, normally `$DEVHANGAR_DATA_DIR/home`, so it is visible in the container and backed up with the data. Leave it empty to use a temporary directory; docker logins and tool config are then lost when the container is recreated. |
 | `DOCKER_GID` | Group id of the host's `docker` group: `getent group docker \| cut -d: -f3`. |
 | `DEVHANGAR_UID` | Id of the user to run as (`id -u devhangar`). It must own the data directory. The image adds the missing `/etc/passwd` entry itself, so any id works. |
 | `DEVHANGAR_BIND` | Address to listen on (default all interfaces). Set it to your LAN or Tailscale IP. |

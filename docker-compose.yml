@@ -12,6 +12,8 @@ services:
     ports:
       - "${DEVHANGAR_BIND:-0.0.0.0}:8080:8080"
     environment:
+      # "/" means no home: the entrypoint then falls back to a temporary directory
+      HOME: ${DEVHANGAR_HOME:-/}
       DEVHANGAR_DATA_DIR: ${DEVHANGAR_DATA_DIR:?set DEVHANGAR_DATA_DIR}
       DEVHANGAR_SSH_AUTH_SOCK: /ssh-agent.sock
       DEVHANGAR_UPDATER_IMAGE: ${DEVHANGAR_UPDATER_IMAGE:-}

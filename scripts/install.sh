@@ -14,6 +14,7 @@
 #   DEVHANGAR_USER=name           run as this user instead (an existing user is used as it is)
 #   DEVHANGAR_UID=1500            user id for a newly created user (default: the system picks one)
 #   DEVHANGAR_ADD_TO_GROUP=y|n    add you to that user's group so you can edit the data directory
+#   DEVHANGAR_CREATE_HOME=y|n     create a home for the user inside the data directory (default: y)
 set -euo pipefail
 
 REPO_RAW="${DEVHANGAR_RAW_URL:-https://raw.githubusercontent.com/amura11/devhangar/${DEVHANGAR_REF:-main}}"
@@ -25,7 +26,7 @@ for argument in "$@"; do
     --yes | -y) ASSUME_YES=true ;;
     --no-start) START=false ;;
     --help | -h)
-      sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -117,6 +118,10 @@ create_service_user() {
     options+=(--uid "$DEVHANGAR_UID")
   fi
 
+  if [[ -n "$DEVHANGAR_HOME" ]]; then
+    options+=(--home-dir "$DEVHANGAR_HOME")
+  fi
+
   if group_exists "$DEVHANGAR_USER"; then
     options+=(--gid "$DEVHANGAR_USER")
   else
@@ -167,6 +172,17 @@ repair_data_directory() {
   run_as_root find "$DEVHANGAR_DATA_DIR" -type f -exec chmod g+rw {} +
 }
 
+# The home lives in the data directory because that is mounted into the container at the same path.
+# Created owned by the service user, so it does not count as a path that needs repair.
+create_home_directory() {
+  if [[ -z "$DEVHANGAR_HOME" || -d "$DEVHANGAR_HOME" ]]; then
+    return
+  fi
+
+  say "Creating home directory $DEVHANGAR_HOME"
+  run_as_root install -d -o "$DEVHANGAR_UID" -g "$SERVICE_GID" -m 2770 "$DEVHANGAR_HOME"
+}
+
 ensure_data_directory() {
   local existed=true
 
@@ -174,6 +190,8 @@ ensure_data_directory() {
     existed=false
     privileged mkdir -p "$DEVHANGAR_DATA_DIR"
   fi
+
+  create_home_directory
 
   local unfit
   unfit="$(list_unfit_paths)"
@@ -279,6 +297,11 @@ if ! user_exists "$DEVHANGAR_USER"; then
   ask DEVHANGAR_UID "User id for the new user (empty lets the system choose)" ""
 fi
 
+DEVHANGAR_HOME=""
+if [[ "${DEVHANGAR_CREATE_HOME:-}" == y ]] || { [[ "${DEVHANGAR_CREATE_HOME:-}" != n ]] && confirm "Create a home directory for the user in the data directory (keeps docker logins and tool config across restarts)?" "y"; }; then
+  DEVHANGAR_HOME="$DEVHANGAR_DATA_DIR/home"
+fi
+
 DOCKER_GID="${DOCKER_GID:-}"
 ask DOCKER_GID "Group id of the docker group" "${docker_gid:-999}"
 
@@ -335,6 +358,7 @@ cat >"$env_file" <<ENV
 # Written by scripts/install.sh. Edit freely.
 DEVHANGAR_DATA_DIR=$DEVHANGAR_DATA_DIR
 DEVHANGAR_UID=$DEVHANGAR_UID
+DEVHANGAR_HOME=$DEVHANGAR_HOME
 DOCKER_GID=$DOCKER_GID
 DEVHANGAR_BIND=$DEVHANGAR_BIND
 SSH_AGENT_SOCKET=$SSH_AGENT_SOCKET

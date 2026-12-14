@@ -39,6 +39,10 @@ free_name() {
 }
 
 ensure_writable_home() {
+  if [ -n "${HOME:-}" ] && [ "$HOME" != "/" ]; then
+    mkdir -p "$HOME" 2>/dev/null || true
+  fi
+
   if [ -n "${HOME:-}" ] && [ "$HOME" != "/" ] && [ -w "$HOME" ]; then
     return
   fi

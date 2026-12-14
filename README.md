@@ -19,7 +19,7 @@ The full design, decisions and milestones are in [docs/DESIGN.md](docs/DESIGN.md
 
 ## Quick start (deployment)
 
-You need a host with Docker Engine and the Compose plugin, `sshd` (for VS Code Remote-SSH).
+You need a host with Docker Engine and the Compose plugin. DevHangar brings its own SSH server for VS Code, so the host needs no `sshd` setup.
 
 ### Guided install
 
@@ -65,6 +65,7 @@ You don't need to clone the repo. Set these in `.env`:
 | `PUID` / `PGID` | The user and group id DevHangar runs as (default `1000`/`1000`; Unraid uses `99`/`100`). The container starts as root, gives the data directory to that user on first start, joins the group that owns the Docker socket, then drops to that user. No host user or `docker` group id is needed. |
 | `DEVHANGAR_HOME` | Home directory for that user. Empty (the default) means `home` inside the data directory, so docker logins and tool config are kept and backed up with the data. |
 | `DEVHANGAR_ADMIN_PASSWORD` | Optional login password. Empty means you create one in the browser with the setup token from the container log. See [Security](#security). |
+| `DEVHANGAR_SSH_PORT` | Port of the built-in SSH server for VS Code (default `2222`; `0` turns it off). The compose file publishes the same port on the host. |
 | `DEVHANGAR_SELF_UPDATE` | `true` lets DevHangar replace itself from Settings. The image defaults to `false`, so tools that manage the container (Unraid, Portainer, Watchtower) stay in charge; the compose file and `.env.example` turn it on. Checking for a new version works either way. |
 | `DEVHANGAR_BIND` | Address to listen on (default all interfaces). Set it to your LAN or Tailscale IP. |
 | `SSH_AGENT_SOCKET` | Optional. Path of the host's SSH agent socket, for git over SSH without a stored key. Also add `COMPOSE_FILE=docker-compose.yml:docker-compose.ssh-agent.yml` (download that file next to the compose file). The socket must exist before you start, or Docker creates a directory in its place. Most setups skip this and add an SSH key in the UI instead. |
@@ -72,7 +73,17 @@ You don't need to clone the repo. Set these in `.env`:
 
 If the GHCR packages are private, run `docker login ghcr.io` on the host first.
 
-Then open `http://<host>:8080`, set the **SSH host alias** under Settings (the name your computer uses to reach this host over SSH), and create a workspace from any repo with a `.devcontainer/devcontainer.json`. To build the image from source instead of pulling it, clone the repo and use `docker compose up -d --build`.
+Then open `http://<host>:8080`, sign in (see [Security](#security)), and create a workspace from any repo with a `.devcontainer/devcontainer.json`.
+
+### Connecting VS Code
+
+DevHangar runs its own SSH server (port 2222, published by the compose file), separate from the host's. Under **Settings → Connect VS Code**:
+
+1. Allow your computer: paste its public key, or press **Make a key for me** to download one.
+2. Copy the `~/.ssh/config` entry shown there onto that computer.
+3. Use **Open in VS Code** on a workspace. (You need the *Remote - SSH* and *Dev Containers* extensions.)
+
+The server only accepts keys, only for the user DevHangar runs as, and its host key lives in the data directory, so it survives updates. Set `DEVHANGAR_SSH_PORT=0` to turn it off and use the host's own `sshd` instead: then set the **SSH host alias** under Settings to the host name in your `~/.ssh/config`. Anyone with an allowed key has the same power as someone signed in to the web UI. To build the image from source instead of pulling it, clone the repo and use `docker compose up -d --build`.
 
 ### Security
 

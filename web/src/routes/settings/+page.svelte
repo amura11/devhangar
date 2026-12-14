@@ -5,6 +5,7 @@
 	import Save from '@lucide/svelte/icons/save';
 	import Trash from '@lucide/svelte/icons/trash';
 	import EnvVarEditor from '$lib/components/EnvVarEditor.svelte';
+	import SshServerPanel from '$lib/components/SshServerPanel.svelte';
 	import UpdatesPanel from '$lib/components/UpdatesPanel.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import { api } from '$lib/api';
@@ -185,7 +186,8 @@
 			<span class="label-text">SSH host alias</span>
 			<input class="input" bind:value={sshHostAlias} placeholder="macmini" />
 			<span class="text-xs opacity-70">
-				The name your computers use for this host in ~/.ssh/config. Used to build the “Open in VS Code” link.
+				The name your computers use in ~/.ssh/config. Used to build the “Open in VS Code” link. Empty means the built-in SSH
+				server (see Connect VS Code below).
 			</span>
 		</label>
 
@@ -240,6 +242,8 @@
 		</p>
 		<EnvVarEditor />
 	</section>
+
+	<SshServerPanel />
 
 	<UpdatesPanel />
 

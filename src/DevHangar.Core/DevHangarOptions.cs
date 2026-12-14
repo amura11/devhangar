@@ -9,6 +9,16 @@ public class DevHangarOptions
 
     public string? SshAuthSock { get; set; }
 
+    /// <summary>
+    /// The port of the built-in SSH server for VS Code (DEVHANGAR_SSH_PORT). 0 turns it off.
+    /// </summary>
+    public int SshPort { get; set; } = 2222;
+
+    /// <summary>
+    /// The sshd program the built-in SSH server runs.
+    /// </summary>
+    public string SshdPath { get; set; } = "/usr/sbin/sshd";
+
     public string DockerHost { get; set; } = "unix:///var/run/docker.sock";
 
     public string DevcontainerCli { get; set; } = "devcontainer";

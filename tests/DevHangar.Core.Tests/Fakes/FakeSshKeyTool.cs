@@ -8,11 +8,13 @@ public sealed class FakeSshKeyTool : ISshKeyTool
 
     public string? LastComment { get; private set; }
 
+    public string PublicKeyToGenerate { get; set; } = "ssh-ed25519 AAAA generated";
+
     public Task<SshKeyPair> GenerateAsync(string comment, CancellationToken cancellationToken)
     {
         LastComment = comment;
 
-        return Task.FromResult(new SshKeyPair("PRIVATE-GENERATED", "ssh-ed25519 AAAA generated"));
+        return Task.FromResult(new SshKeyPair("PRIVATE-GENERATED", PublicKeyToGenerate));
     }
 
     public Task<string> DerivePublicKeyAsync(string privateKey, CancellationToken cancellationToken)

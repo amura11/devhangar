@@ -1,4 +1,5 @@
 using DevHangar.Core.Checks;
+using DevHangar.Core.Ssh;
 using DevHangar.Core.Tests.Fakes;
 
 namespace DevHangar.Core.Tests.Checks;
@@ -13,7 +14,7 @@ public class SelfCheckServiceTests
     public SelfCheckServiceTests()
     {
         var options = new DevHangarOptions { DataDir = "/data" };
-        _service = new SelfCheckService(_containers, _probe, _processes, options);
+        _service = new SelfCheckService(_containers, _probe, _processes, options, new SshServerStatus());
     }
 
     [Fact]

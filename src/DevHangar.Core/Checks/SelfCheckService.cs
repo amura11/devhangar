@@ -1,4 +1,5 @@
 using DevHangar.Core.Abstractions;
+using DevHangar.Core.Ssh;
 
 namespace DevHangar.Core.Checks;
 
@@ -6,7 +7,8 @@ public sealed class SelfCheckService(
     IContainerEngine containers,
     IDataDirectoryProbe dataDirectory,
     IProcessRunner processRunner,
-    DevHangarOptions options) : ISelfCheckService
+    DevHangarOptions options,
+    SshServerStatus sshServer) : ISelfCheckService
 {
     public async Task<IReadOnlyList<SystemCheck>> RunAsync(CancellationToken cancellationToken)
     {
@@ -15,6 +17,7 @@ public sealed class SelfCheckService(
             await CheckDockerAsync(cancellationToken),
             await CheckSamePathAsync(cancellationToken),
             CheckAuthentication(),
+            CheckSshServer(),
             CheckSshAgent(),
             await CheckToolAsync("git", "git", ["--version"], cancellationToken),
             await CheckToolAsync("ssh client", "ssh", ["-V"], cancellationToken),
@@ -69,6 +72,25 @@ public sealed class SelfCheckService(
         {
             dataDirectory.Remove(sentinel);
         }
+    }
+
+    private SystemCheck CheckSshServer()
+    {
+        const string name = "SSH server (VS Code)";
+
+        if (options.SshPort <= 0)
+        {
+            return new SystemCheck(name, CheckStatus.Pass, "Turned off. VS Code connects through the host's own SSH.");
+        }
+
+        if (sshServer.Running)
+        {
+            return new SystemCheck(name, CheckStatus.Pass, $"Listening on port {options.SshPort} inside the container. Publish that port to reach it.");
+        }
+
+        var reason = sshServer.Error ?? "It has not started yet.";
+
+        return new SystemCheck(name, CheckStatus.Warn, $"The built-in SSH server is not running: {reason}");
     }
 
     private SystemCheck CheckAuthentication()

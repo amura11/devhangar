@@ -91,7 +91,7 @@ add_user_entry() {
 
   user_name="$(free_name "$PASSWD_FILE" devhangar "$current_uid")"
   home_directory="${HOME:-/}"
-  echo "$user_name:x:$current_uid:$current_gid:DevHangar:$home_directory:/usr/sbin/nologin" >>"$PASSWD_FILE"
+  echo "$user_name:x:$current_uid:$current_gid:DevHangar:$home_directory:/bin/bash" >>"$PASSWD_FILE"
 }
 
 # Prints the group id that owns the Docker socket, or nothing when there is no socket.

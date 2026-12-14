@@ -31,6 +31,7 @@ app.UseMiddleware<SameOriginMiddleware>();
 app.UseMiddleware<AuthMiddleware>();
 
 app.MapAuthEndpoints();
+app.MapSshEndpoints();
 app.MapSystemEndpoints();
 app.MapWorkspaceEndpoints();
 app.MapWorkspaceConfigEndpoints();
@@ -74,10 +75,19 @@ static DevHangarOptions ReadOptions(IConfiguration configuration)
         Version = configuration["DEVHANGAR_VERSION"] ?? "dev",
         UpdaterImage = configuration["DEVHANGAR_UPDATER_IMAGE"],
         SelfUpdateEnabled = IsTurnedOn(configuration["DEVHANGAR_SELF_UPDATE"]),
+        SshPort = ReadPort(configuration["DEVHANGAR_SSH_PORT"], 2222),
+        SshdPath = configuration["DEVHANGAR_SSHD"] ?? "/usr/sbin/sshd",
         AuthRequired = !string.Equals(configuration["DEVHANGAR_AUTH"], "disabled", StringComparison.OrdinalIgnoreCase),
         AdminPassword = configuration["DEVHANGAR_ADMIN_PASSWORD"],
         ResetPassword = IsTurnedOn(configuration["DEVHANGAR_RESET_PASSWORD"]),
     };
+}
+
+static int ReadPort(string? value, int fallback)
+{
+    var parsed = int.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var port);
+
+    return parsed && port is >= 0 and <= 65535 ? port : fallback;
 }
 
 static bool IsTurnedOn(string? value)

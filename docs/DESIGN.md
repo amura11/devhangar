@@ -367,7 +367,7 @@ Notes:
 - DevHangar builds the URI using VS Code's nested remote authority format: `attached-container+<hex(json{containerName})>` combined with `ssh-remote+<alias>`. It opens at the container's `workspaceFolder`. Because of §5.4, the attach picker and VS Code's window title show `devhangar-<slug>` instead of a generated name.
 - **To verify in the M0 spike:** check that the nested URI works on current VS Code. If it doesn't, the first fallback is `dev-container+<hex(json{hostPath, configFile})>@ssh-remote+<alias>`, which also passes Detached Config paths. The manual fallback steps always work.
 - Host prerequisites, shown on the Settings page as a checklist:
-  - `sshd` is running on the host (`systemctl enable --now sshd` on Arch).
+  - With the built-in SSH server (the default), nothing is needed on the host; see [PORTABLE_DEPLOYMENT.md](PORTABLE_DEPLOYMENT.md) §3.3. With `DEVHANGAR_SSH_PORT=0`, `sshd` must be running on the host (`systemctl enable --now sshd` on Arch).
   - The `docker` CLI is on the SSH user's `PATH`.
   - That user can reach the Docker socket.
 

@@ -1,6 +1,9 @@
 import type {
 	AppSettings,
 	AuthStatus,
+	AuthorizedKey,
+	GeneratedClientKey,
+	SshServerInfo,
 	CatalogItem,
 	ComposeService,
 	DiskUsageEntry,
@@ -80,6 +83,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+	getSshInfo: () => request<SshServerInfo>('/api/ssh/'),
+
+	addSshKey: (label: string, publicKey: string) =>
+		request<AuthorizedKey>('/api/ssh/keys', { method: 'POST', body: JSON.stringify({ label, publicKey }) }),
+
+	generateSshKey: (label: string) =>
+		request<GeneratedClientKey>('/api/ssh/keys/generate', { method: 'POST', body: JSON.stringify({ label }) }),
+
+	removeSshKey: (id: string) => request<void>(`/api/ssh/keys/${id}`, { method: 'DELETE' }),
+
 	getAuthStatus: () => request<AuthStatus>('/api/auth/'),
 
 	setUpPassword: (setupToken: string, password: string) =>

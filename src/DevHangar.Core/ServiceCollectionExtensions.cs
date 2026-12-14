@@ -11,6 +11,7 @@ using DevHangar.Core.Idle;
 using DevHangar.Core.Infrastructure;
 using DevHangar.Core.Operations;
 using DevHangar.Core.Settings;
+using DevHangar.Core.Ssh;
 using DevHangar.Core.Stats;
 using DevHangar.Core.Status;
 using DevHangar.Core.Templates;
@@ -38,6 +39,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDataDirectoryProbe, DataDirectoryProbe>();
         services.AddSingleton<IKnownHosts, KnownHostsFile>();
         services.AddSingleton<IStatsSubscriptions, StatsSubscriptions>();
+        services.AddSingleton<SshServerStatus>();
+        services.AddSingleton<IAuthorizedKeys, AuthorizedKeysFile>();
         services.AddSingleton<AuthSecrets>();
         services.AddSingleton<LoginThrottle>();
         services.AddSingleton<SessionTokens>();
@@ -56,6 +59,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDevcontainerCli, DevcontainerCliClient>();
 
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<ISshServerService, SshServerService>();
         services.AddScoped<IWorkspaceService, WorkspaceService>();
         services.AddScoped<IWorkspaceConfigService, WorkspaceConfigService>();
         services.AddScoped<ITemplateService, TemplateService>();
@@ -85,6 +89,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISelfCheckService, SelfCheckService>();
 
         services.AddHostedService<AuthInitializer>();
+        services.AddHostedService<EmbeddedSshService>();
         services.AddHostedService<OperationDispatcher>();
         services.AddHostedService<ReconcilerService>();
         services.AddHostedService<StartupCheckService>();

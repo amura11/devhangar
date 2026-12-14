@@ -84,7 +84,7 @@ Your PC ──SSH :2222──▶ sshd in DevHangar ──docker.sock──▶ wo
   ```
 
   A PC key can also be generated in the browser, so a new PC does not need `ssh-keygen` (the private key is shown once, for download; the public half is added automatically).
-- **Mode setting.** Settings gets **SSH mode: Built-in | Host**. *Host* is today's behavior (alias for the host's own `sshd`). *Built-in* is the default for new installs.
+- **Mode.** There is no separate switch. An empty **SSH host alias** means the built-in server (alias `devhangar`); a filled-in alias is used as given, which is the host's own `sshd` as before. `DEVHANGAR_SSH_PORT=0` turns the built-in server off.
 
 The one-click `vscode://` link still uses the alias (`devhangar` by default, editable).
 
@@ -147,7 +147,7 @@ Minimal template: image, port 8080, port 2222, `/var/run/docker.sock`, the data 
 | **P1** | Runtime user *(built)* | `PUID`/`PGID`, socket gid detection, privilege drop, `DEVHANGAR_SELF_UPDATE`, trimmed compose file and README | `docker run` with only image, port, socket, data mount and `PUID`/`PGID` works, with correct file ownership on the host. |
 | **P2** | Managed git keys *(built)* | `SshKey` credential kind, generate and import, public key display, agent made optional | Clone a private repo over SSH with no agent mounted. |
 | **P3** | Authentication *(built)* | Password hash, setup token, session middleware, websocket coverage, opt-out, reset | The UI and API reject unauthenticated requests; setup works from a fresh container; `DEVHANGAR_AUTH=disabled` restores today's behavior. |
-| **P4** | Embedded SSH | `sshd` supervision, generated config and host key, authorized-key management, config snippet, mode setting | From a PC with no prior setup: add a key in the UI, paste the snippet, and open a workspace in VS Code. |
+| **P4** | Embedded SSH *(built)* | `sshd` supervision, generated config and host key, authorized-key management, config snippet, mode setting | From a PC with no prior setup: add a key in the UI, paste the snippet, and open a workspace in VS Code. |
 | **P5** | Path override | Spike, then `DEVHANGAR_HOST_DATA_DIR` rewriting for the cases the spike proves | A workspace runs with different host and container paths for the supported configs. |
 | **P6** | Templates | Unraid XML and Portainer template, outside this repo or under `deploy/` | Install from each, with no script. |
 

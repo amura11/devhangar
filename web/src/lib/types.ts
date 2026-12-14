@@ -167,6 +167,30 @@ export interface GitStatus {
 	hasUpstream: boolean;
 }
 
+export interface AuthorizedKey {
+	id: string;
+	type: string;
+	fingerprint: string;
+	label: string;
+	line: string;
+}
+
+export interface SshServerInfo {
+	enabled: boolean;
+	running: boolean;
+	error: string | null;
+	port: number;
+	user: string;
+	defaultAlias: string;
+	hostKeyFingerprint: string | null;
+	keys: AuthorizedKey[];
+}
+
+export interface GeneratedClientKey {
+	key: AuthorizedKey;
+	privateKey: string;
+}
+
 export interface AuthStatus {
 	required: boolean;
 	passwordSet: boolean;

@@ -20,10 +20,8 @@ services:
       # Off in the image; compose users usually want DevHangar to update itself from Settings.
       DEVHANGAR_SELF_UPDATE: ${DEVHANGAR_SELF_UPDATE:-true}
       DEVHANGAR_DATA_DIR: ${DEVHANGAR_DATA_DIR:?set DEVHANGAR_DATA_DIR}
-      DEVHANGAR_SSH_AUTH_SOCK: /ssh-agent.sock
       DEVHANGAR_UPDATER_IMAGE: ${DEVHANGAR_UPDATER_IMAGE:-}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       # Same-path rule: identical path inside and outside (docs/DESIGN.md §5.2)
       - ${DEVHANGAR_DATA_DIR}:${DEVHANGAR_DATA_DIR}
-      - ${SSH_AGENT_SOCKET:-/run/user/1000/ssh-agent.socket}:/ssh-agent.sock

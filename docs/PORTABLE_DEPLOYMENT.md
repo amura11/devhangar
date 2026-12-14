@@ -55,7 +55,7 @@ Compatibility: if the container is started with an explicit `user: "uid:gid"` (t
 The host agent mount becomes optional. DevHangar manages its own keys:
 
 - New credential kind **`SshKey`** next to `SshAgent` and `Token`. The UI has a **Generate key** button (ed25519), and shows the public key with a copy button and a link to the GitHub/GitLab "add key" page.
-- Private keys live under `DATA_DIR/ssh/keys/<credential-id>` (mode 600) and are used with `GIT_SSH_COMMAND="ssh -i <key> -o IdentitiesOnly=yes -o UserKnownHostsFile=<known_hosts>"`.
+- Private keys are stored encrypted in the database (Data Protection, like tokens), with the public key beside them. For each git command the key is written to a mode-600 file under `DATA_DIR/tmp`, used with `GIT_SSH_COMMAND="ssh -i <key> -o IdentitiesOnly=yes ..."`, and deleted afterwards.
 - An existing key can also be pasted in (import).
 - The existing known_hosts trust-on-first-use flow is unchanged.
 - `SshAgent` stays supported for people who mount a socket. The startup self-check only warns about the socket when it is configured.
@@ -145,7 +145,7 @@ Minimal template: image, port 8080, port 2222, `/var/run/docker.sock`, the data 
 | # | Phase | Scope | Done when |
 |---|---|---|---|
 | **P1** | Runtime user *(built)* | `PUID`/`PGID`, socket gid detection, privilege drop, `DEVHANGAR_SELF_UPDATE`, trimmed compose file and README | `docker run` with only image, port, socket, data mount and `PUID`/`PGID` works, with correct file ownership on the host. |
-| **P2** | Managed git keys | `SshKey` credential kind, generate and import, public key display, agent made optional | Clone a private repo over SSH with no agent mounted. |
+| **P2** | Managed git keys *(built)* | `SshKey` credential kind, generate and import, public key display, agent made optional | Clone a private repo over SSH with no agent mounted. |
 | **P3** | Authentication | Password hash, setup token, session middleware, websocket coverage, opt-out, reset | The UI and API reject unauthenticated requests; setup works from a fresh container; `DEVHANGAR_AUTH=disabled` restores today's behavior. |
 | **P4** | Embedded SSH | `sshd` supervision, generated config and host key, authorized-key management, config snippet, mode setting | From a PC with no prior setup: add a key in the UI, paste the snippet, and open a workspace in VS Code. |
 | **P5** | Path override | Spike, then `DEVHANGAR_HOST_DATA_DIR` rewriting for the cases the spike proves | A workspace runs with different host and container paths for the supported configs. |

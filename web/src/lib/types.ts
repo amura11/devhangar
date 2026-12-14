@@ -173,6 +173,7 @@ export interface Credential {
 	kind: string;
 	host: string;
 	username: string | null;
+	publicKey: string | null;
 	createdAt: string;
 }
 
@@ -180,7 +181,10 @@ export interface CreateCredentialRequest {
 	label: string;
 	host: string;
 	username?: string;
-	token: string;
+	kind?: 'Token' | 'SshKey';
+	token?: string;
+	/** For an SSH key: a private key to import. Empty or missing generates a new key. */
+	privateKey?: string;
 }
 
 export interface HostKey {

@@ -40,11 +40,11 @@ public class SelfCheckServiceTests
     }
 
     [Fact]
-    public async Task Run_WhenNoSshAgentIsConfigured_WarnsInsteadOfFailing()
+    public async Task Run_WhenNoSshAgentIsConfigured_PassesBecauseItIsOptional()
     {
         var checks = await _service.RunAsync(CancellationToken.None);
 
-        Assert.Equal(CheckStatus.Warn, checks.Single(check => check.Name == "SSH agent").Status);
+        Assert.Equal(CheckStatus.Pass, checks.Single(check => check.Name == "SSH agent").Status);
     }
 
     [Fact]

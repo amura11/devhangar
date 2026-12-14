@@ -76,7 +76,7 @@ public sealed class SelfCheckService(
 
         if (string.IsNullOrEmpty(socket))
         {
-            return new SystemCheck("SSH agent", CheckStatus.Warn, "DEVHANGAR_SSH_AUTH_SOCK is not set. Only HTTPS tokens will work for private repos.");
+            return new SystemCheck("SSH agent", CheckStatus.Pass, "No host agent mounted (optional). Use an SSH key or token credential in Settings for private repos.");
         }
 
         return File.Exists(socket)

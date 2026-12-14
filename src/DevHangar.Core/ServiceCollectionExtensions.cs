@@ -43,6 +43,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<UpdateCache>();
         services.AddSingleton<ISelfUpdateHost, DockerSelfUpdateHost>();
         services.AddSingleton<IProcessRunner, ProcessRunner>();
+        services.AddSingleton<ISshKeyTool, SshKeygenTool>();
         services.AddSingleton<IContainerEngine, DockerEngine>();
         services.AddSingleton<IOperationScheduler, OperationScheduler>();
         services.AddSingleton<IWorkspaceFileSystem, LocalWorkspaceFileSystem>();

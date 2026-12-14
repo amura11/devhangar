@@ -12,14 +12,14 @@ The full design, decisions and milestones are in [docs/DESIGN.md](docs/DESIGN.md
 - **Live status:** build and operation logs, CPU and memory stats, and git status (branch, ahead/behind, dirty) stream to the UI over SignalR.
 - **Detached Configs:** keep a devcontainer definition outside the repo's working tree. Run a devcontainer for a repo that has none, or override the repo's own, without git ever seeing it. The configs are versioned in a local git repo (the Config Store) and edited in a built-in editor.
 - **Browser terminal and logs:** a shell into the container and its logs, from the workspace page.
-- **Git and credentials:** use the host's SSH agent, or stored tokens (encrypted, never sent back to the UI). Set a default git identity.
+- **Git and credentials:** use an SSH key DevHangar generates for you, stored tokens (both encrypted, never sent back to the UI), or the host's SSH agent. Set a default git identity.
 - **Environment variables:** global variables with per-workspace overrides. Mark a variable as a secret to mask it in the UI and encrypt it at rest. Values reach lifecycle commands and login shells (VS Code, SSH, the browser terminal), and "Apply now" updates a running container.
 - **Self-update:** check for and install new versions from Settings, with a database backup first and automatic rollback.
 - **Themes:** several themes plus Light, Dark and System modes.
 
 ## Quick start (deployment)
 
-You need a host with Docker Engine and the Compose plugin, `sshd` (for VS Code Remote-SSH) and an SSH agent if you clone over SSH.
+You need a host with Docker Engine and the Compose plugin, `sshd` (for VS Code Remote-SSH).
 
 ### Guided install
 
@@ -31,7 +31,7 @@ The script asks where things should go, offering a default for each, then writes
 
 DevHangar runs as its own user, a system user named `devhangar` that the script creates if it is missing. Set `DEVHANGAR_USER` to use another existing user, or `DEVHANGAR_UID` to choose the id of a new one. The script makes that user and its group own the data directory, and it offers to add you to that group so you can still read and edit the files (log out and back in afterwards). It is safe to run again: it reuses existing users and repairs the ownership and permissions of the data directory, so you can use it to fix a broken setup or to switch users. Set `DEVHANGAR_ADD_TO_GROUP=n` to skip the group question. It also creates a `home` directory inside the data directory for the user, so `docker login` credentials, buildx state and git config survive container restarts and updates. Set `DEVHANGAR_CREATE_HOME=n` to skip it, and DevHangar uses a temporary home instead.
 
-A system user cannot use your personal SSH agent. Clone private repositories over HTTPS with an access token, or run DevHangar as the user that owns the agent (`DEVHANGAR_USER=<your user>`).
+Private repositories need a credential. Under **Settings → Git credentials**, either generate an SSH key (DevHangar shows the public key to add to GitHub, GitLab and so on) or paste an HTTPS access token. Keys and tokens are encrypted at rest. Using the host's SSH agent instead is optional (see `SSH_AGENT_SOCKET` below), and a system user cannot use your personal agent.
 
 ### Manual install
 
@@ -66,7 +66,7 @@ You don't need to clone the repo. Set these in `.env`:
 | `DEVHANGAR_HOME` | Home directory for that user. Empty (the default) means `home` inside the data directory, so docker logins and tool config are kept and backed up with the data. |
 | `DEVHANGAR_SELF_UPDATE` | `true` lets DevHangar replace itself from Settings. The image defaults to `false`, so tools that manage the container (Unraid, Portainer, Watchtower) stay in charge; the compose file and `.env.example` turn it on. Checking for a new version works either way. |
 | `DEVHANGAR_BIND` | Address to listen on (default all interfaces). Set it to your LAN or Tailscale IP. |
-| `SSH_AGENT_SOCKET` | Path of the host's SSH agent socket. It must exist before you start, or Docker creates a directory in its place. On a headless host, run `loginctl enable-linger $USER` and a systemd user ssh-agent. |
+| `SSH_AGENT_SOCKET` | Optional. Path of the host's SSH agent socket, for git over SSH without a stored key. Also add `COMPOSE_FILE=docker-compose.yml:docker-compose.ssh-agent.yml` (download that file next to the compose file). The socket must exist before you start, or Docker creates a directory in its place. Most setups skip this and add an SSH key in the UI instead. |
 | `DEVHANGAR_IMAGE` | Image to run (default `ghcr.io/amura11/devhangar:latest`). |
 
 If the GHCR packages are private, run `docker login ghcr.io` on the host first.

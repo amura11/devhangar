@@ -7,6 +7,7 @@ public sealed class CredentialService(
     ICredentialStore credentials,
     IWorkspaceStore workspaces,
     ISecretProtector protector,
+    ISshKeyTool sshKeys,
     TimeProvider timeProvider) : ICredentialService
 {
     public Task<IReadOnlyList<GitCredential>> ListAsync(CancellationToken cancellationToken)
@@ -17,35 +18,71 @@ public sealed class CredentialService(
     public async Task<GitCredential> CreateAsync(CreateCredentialCommand command, CancellationToken cancellationToken)
     {
         var host = command.Host?.Trim().ToLowerInvariant() ?? "";
-        var token = command.Token?.Trim() ?? "";
 
         if (host.Length == 0 || host.Any(char.IsWhiteSpace) || host.Contains('/', StringComparison.Ordinal))
         {
             throw DevHangarException.Invalid("Enter a host name such as github.com.");
         }
 
-        if (token.Length == 0)
-        {
-            throw DevHangarException.Invalid("A token is required.");
-        }
-
-        var label = string.IsNullOrWhiteSpace(command.Label) ? host : command.Label.Trim();
-        var username = string.IsNullOrWhiteSpace(command.Username) ? null : command.Username.Trim();
-
         var credential = new GitCredential
         {
-            Label = label,
-            Kind = CredentialKind.Token,
+            Label = string.IsNullOrWhiteSpace(command.Label) ? host : command.Label.Trim(),
+            Kind = command.Kind,
             Host = host,
-            Username = username,
-            EncryptedSecret = protector.Protect(token),
+            Username = string.IsNullOrWhiteSpace(command.Username) ? null : command.Username.Trim(),
             CreatedAt = timeProvider.GetUtcNow(),
         };
+
+        if (command.Kind == CredentialKind.SshKey)
+        {
+            await FillSshKeyAsync(credential, command.PrivateKey, cancellationToken);
+        }
+        else if (command.Kind == CredentialKind.Token)
+        {
+            FillToken(credential, command.Token);
+        }
+        else
+        {
+            throw DevHangarException.Invalid("Choose a token or an SSH key.");
+        }
 
         credentials.Add(credential);
         await credentials.SaveAsync(cancellationToken);
 
         return credential;
+    }
+
+    private void FillToken(GitCredential credential, string? token)
+    {
+        var trimmed = token?.Trim() ?? "";
+
+        if (trimmed.Length == 0)
+        {
+            throw DevHangarException.Invalid("A token is required.");
+        }
+
+        credential.EncryptedSecret = protector.Protect(trimmed);
+    }
+
+    private async Task FillSshKeyAsync(GitCredential credential, string? importedKey, CancellationToken cancellationToken)
+    {
+        string privateKey;
+        string publicKey;
+
+        if (string.IsNullOrWhiteSpace(importedKey))
+        {
+            var pair = await sshKeys.GenerateAsync($"devhangar:{credential.Label}", cancellationToken);
+            privateKey = pair.PrivateKey;
+            publicKey = pair.PublicKey;
+        }
+        else
+        {
+            privateKey = importedKey.Trim();
+            publicKey = await sshKeys.DerivePublicKeyAsync(privateKey, cancellationToken);
+        }
+
+        credential.EncryptedSecret = protector.Protect(privateKey);
+        credential.PublicKey = publicKey;
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken)

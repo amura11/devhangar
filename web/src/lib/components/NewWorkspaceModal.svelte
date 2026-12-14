@@ -117,9 +117,9 @@
 	</label>
 
 	<label class="label">
-		<span class="label-text">Git credential (for HTTPS repos)</span>
+		<span class="label-text">Git credential (token or SSH key)</span>
 		<select class="select" bind:value={credentialId}>
-			<option value="">None (SSH agent or public repo)</option>
+			<option value="">None (host SSH agent or public repo)</option>
 			{#each credentials as credential (credential.id)}
 				<option value={credential.id}>{credential.label} ({credential.host})</option>
 			{/each}

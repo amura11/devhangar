@@ -19,25 +19,50 @@ The full design, decisions and milestones are in [docs/DESIGN.md](docs/DESIGN.md
 
 ## Quick start (deployment)
 
-You need a host with Docker Engine, `sshd` (for VS Code Remote-SSH) and an SSH agent if you clone over SSH.
+You need a host with Docker Engine and the Compose plugin, `sshd` (for VS Code Remote-SSH) and an SSH agent if you clone over SSH.
+
+### Guided install
 
 ```bash
-cp .env.example .env    # then fill in the values below
+curl -fsSL https://raw.githubusercontent.com/amura11/devhangar/main/scripts/install.sh | bash
+```
+
+The script asks where things should go, offering a default for each, then writes the files and starts DevHangar. Run it with `--yes` to accept every default, or `--no-start` to write the files without starting. Answers can also be preset with environment variables, e.g. `DEVHANGAR_DATA_DIR=/mnt/big/devhangar`. If you cloned the repo, run `scripts/install.sh` instead. If the repository is private, clone it and run the script from the checkout.
+
+### Manual install
+
+Keep the config (compose file and `.env`) and the data in separate places:
+
+| What | Suggested location | Notes |
+|---|---|---|
+| Config | `/opt/devhangar/` | `docker-compose.yml` and `.env` side by side. Compose reads `.env` from the compose file's folder. |
+| Data | `/srv/devhangar/` | Database, clones, configs and backups. **Back this up.** |
+
+```bash
+sudo mkdir -p /opt/devhangar /srv/devhangar
+sudo chown $USER /opt/devhangar
+sudo chown 1000:1000 /srv/devhangar     # the uid you set as DEVHANGAR_UID
+cd /opt/devhangar
+curl -fsSLO https://raw.githubusercontent.com/amura11/devhangar/main/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/amura11/devhangar/main/.env.example -o .env
+# edit .env, then:
 docker compose up -d
 ```
 
-Edit `.env` first:
+You don't need to clone the repo. Set these in `.env`:
 
 | Variable | Purpose |
 |---|---|
-| `DEVHANGAR_DATA_DIR` | Where DevHangar keeps its database, clones and configs. Must be an absolute path. It is mounted at the same path inside the container (the [same-path rule](docs/DESIGN.md)). |
+| `DEVHANGAR_DATA_DIR` | The data directory. Must be an absolute path (no `~`) and writable by `DEVHANGAR_UID`. It is mounted at the same path inside the container (the [same-path rule](docs/DESIGN.md)). |
 | `DOCKER_GID` | Group id of the host's `docker` group: `getent group docker \| cut -d: -f3`. |
-| `DEVHANGAR_UID` | User id to run as (default 1000). |
+| `DEVHANGAR_UID` | User id to run as (default 1000). Use `id -u`. |
 | `DEVHANGAR_BIND` | Address to listen on (default all interfaces). Set it to your LAN or Tailscale IP. |
-| `SSH_AGENT_SOCKET` | Path of the host's SSH agent socket. |
+| `SSH_AGENT_SOCKET` | Path of the host's SSH agent socket. It must exist before you start, or Docker creates a directory in its place. On a headless host, run `loginctl enable-linger $USER` and a systemd user ssh-agent. |
 | `DEVHANGAR_IMAGE` | Image to run (default `ghcr.io/amura11/devhangar:latest`). |
 
-Then open `http://<host>:8080`, set the **SSH host alias** under Settings (the name your computer uses to reach this host over SSH), and create a workspace from any repo with a `.devcontainer/devcontainer.json`. To build the image from source instead of pulling it, use `docker compose up -d --build`.
+If the GHCR packages are private, run `docker login ghcr.io` on the host first.
+
+Then open `http://<host>:8080`, set the **SSH host alias** under Settings (the name your computer uses to reach this host over SSH), and create a workspace from any repo with a `.devcontainer/devcontainer.json`. To build the image from source instead of pulling it, clone the repo and use `docker compose up -d --build`.
 
 ### Security
 
@@ -107,6 +132,7 @@ Code must follow [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md). The build
 .github/workflows/ci.yml    Checks, and publishes the images
 docs/                       Design doc, coding standards, brand preview, spike notes
 docker/                     Dockerfiles for the app and the updater
+scripts/install.sh          Guided installer
 src/DevHangar.Api/          ASP.NET Core host: REST API, SignalR, serves the built UI
 src/DevHangar.Core/         Domain and services (git, devcontainer CLI, Docker, updates, environment)
 src/DevHangar.Data/         EF Core DbContext, stores and migrations (SQLite)

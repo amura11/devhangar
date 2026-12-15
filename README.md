@@ -84,7 +84,7 @@ CI publishes two images to GHCR, for amd64 and arm64:
 - `ghcr.io/amura11/devhangar`: the app
 - `ghcr.io/amura11/devhangar-updater`: the helper that replaces the app container when it updates itself
 
-The git tag is the version. Pick a channel by tag:
+The tag of the GitHub Release is the version. Pick a channel by tag:
 
 | Tag | What it is |
 |---|---|
@@ -97,15 +97,14 @@ The git tag is the version. Pick a channel by tag:
 
 ### Releasing
 
-Commit and push to `main`, wait for CI to pass, then tag:
+Merge to `main` and wait for CI to pass, then publish a GitHub Release:
 
 ```bash
-task release -- 0.2.0        # tags v0.2.0 and pushes the tag; CI builds and publishes the images
+gh release create v0.2.0 --target main --generate-notes
+gh release create v0.2.0-rc.1 --target main --generate-notes --prerelease
 ```
 
-Give the version without a leading `v`; the task adds it. Use `0.2.0-rc.1` for a pre-release.
-
-The task refuses to run if the working tree is dirty or if `HEAD` isn't on any remote branch (an unpushed commit), because CI would build the tag without it. To release anyway, run `task release ALLOW_UNPUSHED=true -- 0.2.0`.
+Or use **Releases → Draft a new release** on GitHub and create the `vX.Y.Z` tag there. Publishing the release creates the tag, and CI builds and publishes the images for it. The tag is the version, with a leading `v`. A tag with a suffix such as `-rc.1` is a pre-release: tick **Set as a pre-release** so GitHub labels it too, since the images never become `latest` either way.
 
 ## Updating
 

@@ -3,9 +3,9 @@
 #   ghcr.io/<owner>/devhangar          the app
 #   ghcr.io/<owner>/devhangar-updater  the helper that replaces the app container when it updates itself
 #
-# Channels (the git tag is the single source of truth for the version, see `task release`):
-#   vX.Y.Z tag      -> X.Y.Z, X.Y, X (not for 0.x) and latest. Stable releases only.
-#   vX.Y.Z-rc.1 tag -> X.Y.Z-rc.1 only; never moves latest.
+# Channels (the tag of a published GitHub Release is the single source of truth for the version):
+#   release vX.Y.Z      -> X.Y.Z, X.Y, X (not for 0.x) and latest. Stable releases only.
+#   release vX.Y.Z-rc.1 -> X.Y.Z-rc.1 only; never moves latest.
 #   push to main    -> edge and sha-<commit>.
 #   nightly (cron)  -> nightly, built from main.
 name: CI
@@ -13,7 +13,8 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+  release:
+    types: [published]
   pull_request:
   schedule:
     - cron: "17 3 * * *"
@@ -50,7 +51,7 @@ jobs:
 
   publish:
     needs: check
-    if: github.event_name == 'push' || github.event_name == 'schedule'
+    if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'release'
     runs-on: ubuntu-latest
     permissions:
       contents: read

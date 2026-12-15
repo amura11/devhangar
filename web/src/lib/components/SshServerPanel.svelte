@@ -5,6 +5,8 @@
 	import IconButton from '$lib/components/IconButton.svelte';
 	import type { SshServerInfo } from '$lib/types';
 
+	let { embedded = false }: { embedded?: boolean } = $props();
+
 	const keyFileName = 'devhangar_ed25519';
 
 	let info = $state<SshServerInfo | null>(null);
@@ -103,8 +105,10 @@
 	});
 </script>
 
-<section class="card preset-filled-surface-100-900 space-y-4 p-6">
-	<h2 class="h5">Connect VS Code</h2>
+<section class={embedded ? 'space-y-4' : 'card preset-filled-surface-100-900 space-y-4 p-6'}>
+	{#if !embedded}
+		<h2 class="h5">Connect VS Code</h2>
+	{/if}
 
 	{#if info && !info.enabled}
 		<p class="text-sm opacity-80">

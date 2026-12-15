@@ -35,9 +35,11 @@ public sealed class ProcessRunner : IProcessRunner
                 return;
             }
 
+            // git, docker and the devcontainer CLI send progress to stderr, so it is not an error signal.
+            // The Stderr channel is kept for failures that DevHangar itself reports.
             lock (outputLock)
             {
-                log.Write(new LogLine(LogChannel.Stderr, e.Data));
+                log.Write(new LogLine(LogChannel.Stdout, e.Data));
             }
         };
 

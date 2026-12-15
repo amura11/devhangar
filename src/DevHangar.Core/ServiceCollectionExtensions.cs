@@ -1,4 +1,5 @@
 using DevHangar.Core.Abstractions;
+using DevHangar.Core.Auth;
 using DevHangar.Core.Backup;
 using DevHangar.Core.Catalog;
 using DevHangar.Core.Checks;
@@ -10,6 +11,7 @@ using DevHangar.Core.Idle;
 using DevHangar.Core.Infrastructure;
 using DevHangar.Core.Operations;
 using DevHangar.Core.Settings;
+using DevHangar.Core.Ssh;
 using DevHangar.Core.Stats;
 using DevHangar.Core.Status;
 using DevHangar.Core.Templates;
@@ -37,12 +39,18 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDataDirectoryProbe, DataDirectoryProbe>();
         services.AddSingleton<IKnownHosts, KnownHostsFile>();
         services.AddSingleton<IStatsSubscriptions, StatsSubscriptions>();
+        services.AddSingleton<SshServerStatus>();
+        services.AddSingleton<IAuthorizedKeys, AuthorizedKeysFile>();
+        services.AddSingleton<AuthSecrets>();
+        services.AddSingleton<LoginThrottle>();
+        services.AddSingleton<SessionTokens>();
         services.AddSingleton<IdlePolicy>();
         services.AddHttpClient<ICatalogSource, HttpCatalogSource>();
         services.AddHttpClient<IRegistryClient, HttpRegistryClient>();
         services.AddSingleton<UpdateCache>();
         services.AddSingleton<ISelfUpdateHost, DockerSelfUpdateHost>();
         services.AddSingleton<IProcessRunner, ProcessRunner>();
+        services.AddSingleton<ISshKeyTool, SshKeygenTool>();
         services.AddSingleton<IContainerEngine, DockerEngine>();
         services.AddSingleton<IOperationScheduler, OperationScheduler>();
         services.AddSingleton<IWorkspaceFileSystem, LocalWorkspaceFileSystem>();
@@ -50,6 +58,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IGitClient, GitCliClient>();
         services.AddSingleton<IDevcontainerCli, DevcontainerCliClient>();
 
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<ISshServerService, SshServerService>();
         services.AddScoped<IWorkspaceService, WorkspaceService>();
         services.AddScoped<IWorkspaceConfigService, WorkspaceConfigService>();
         services.AddScoped<ITemplateService, TemplateService>();
@@ -78,6 +88,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<WorkspaceStatusReconciler>();
         services.AddScoped<ISelfCheckService, SelfCheckService>();
 
+        services.AddHostedService<AuthInitializer>();
+        services.AddHostedService<EmbeddedSshService>();
         services.AddHostedService<OperationDispatcher>();
         services.AddHostedService<ReconcilerService>();
         services.AddHostedService<StartupCheckService>();

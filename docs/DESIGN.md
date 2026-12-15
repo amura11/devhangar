@@ -367,19 +367,19 @@ Notes:
 - DevHangar builds the URI using VS Code's nested remote authority format: `attached-container+<hex(json{containerName})>` combined with `ssh-remote+<alias>`. It opens at the container's `workspaceFolder`. Because of §5.4, the attach picker and VS Code's window title show `devhangar-<slug>` instead of a generated name.
 - **To verify in the M0 spike:** check that the nested URI works on current VS Code. If it doesn't, the first fallback is `dev-container+<hex(json{hostPath, configFile})>@ssh-remote+<alias>`, which also passes Detached Config paths. The manual fallback steps always work.
 - Host prerequisites, shown on the Settings page as a checklist:
-  - `sshd` is running on the host (`systemctl enable --now sshd` on Arch).
+  - With the built-in SSH server (the default), nothing is needed on the host; see [PORTABLE_DEPLOYMENT.md](PORTABLE_DEPLOYMENT.md) §3.3. With `DEVHANGAR_SSH_PORT=0`, `sshd` must be running on the host (`systemctl enable --now sshd` on Arch).
   - The `docker` CLI is on the SSH user's `PATH`.
   - That user can reach the Docker socket.
 
 ## 12. Security Posture
 
-The decision is **no built-in auth, trusted network only**. Be clear about what that means: access to the Docker socket is root-equivalent on the host, so **anyone who can reach the DevHangar UI controls the Mac Mini.**
+Authentication is a single admin password (see [PORTABLE_DEPLOYMENT.md](PORTABLE_DEPLOYMENT.md) §3.5), on by default and optional to turn off. Either way, be clear about what the deployment means: access to the Docker socket is root-equivalent on the host, so **anyone who can reach the DevHangar UI controls the Mac Mini.**
 
 Even so, DevHangar will:
 - Bind to a configurable address. Recommend binding to the Tailscale IP or LAN only, never port-forwarding it to the internet.
 - Reject cross-origin requests: strict CORS, and check `Origin`/`Host` on state-changing requests so a malicious web page can't call the API from your browser (DNS rebinding and CSRF).
 - Never send tokens back to the UI after they are saved.
-- Keep the code structured so an auth middleware can be added later (a single password, or trusted reverse-proxy headers) without a rewrite.
+- Require the admin password for the API and the hubs (a middleware in front of them). Trusted reverse-proxy headers could be added later.
 
 ## 13. Packaging & Deployment
 
@@ -396,10 +396,11 @@ services:
   devhangar:
     image: ghcr.io/<you>/devhangar:latest
     restart: unless-stopped
-    user: "${DEVHANGAR_UID}:${DOCKER_GID}"   # owner of the data dir (a dedicated user by default) + the host's docker group
     ports:
       - "8080:8080"           # or bind to the Tailscale IP: "100.x.y.z:8080:8080"
     environment:
+      PUID: 1000                # runs as this user after fixing ownership; see PORTABLE_DEPLOYMENT.md
+      PGID: 1000
       DEVHANGAR_DATA_DIR: /srv/devhangar
       DEVHANGAR_SSH_AUTH_SOCK: /ssh-agent.sock
     volumes:
@@ -408,7 +409,7 @@ services:
       - /run/user/1000/ssh-agent.socket:/ssh-agent.sock  # host-specific; adjust per host
 ```
 
-All host-specific values (data path, socket paths, UID/GID) are compose variables documented in the README. DevHangar's code has no host-specific values.
+Packaging for Unraid, Portainer and plain `docker run` is specified in [PORTABLE_DEPLOYMENT.md](PORTABLE_DEPLOYMENT.md). All host-specific values (data path, socket paths, UID/GID) are compose variables documented in the README. DevHangar's code has no host-specific values.
 
 ### 13.3 Host notes
 - **Architecture:** DevHangar shows each workspace image's architecture and warns when a container runs under emulation, for example amd64-only images on an arm64 host.

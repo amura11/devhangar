@@ -191,7 +191,7 @@
 				Check for updates and tell me
 			</label>
 			<label class="flex items-center gap-2 text-sm">
-				<input type="checkbox" class="checkbox" bind:checked={settings.autoUpdateEnabled} disabled={!settings.checkEnabled} />
+				<input type="checkbox" class="checkbox" bind:checked={settings.autoUpdateEnabled} disabled={!settings.checkEnabled || !status?.canSelfUpdate} />
 				Install updates automatically
 			</label>
 			{#if settings.autoUpdateEnabled}

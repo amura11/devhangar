@@ -1,5 +1,6 @@
 using DevHangar.Api.Contracts;
 using DevHangar.Core.Credentials;
+using DevHangar.Core.Domain;
 
 namespace DevHangar.Api.Endpoints;
 
@@ -24,7 +25,8 @@ public static class CredentialEndpoints
 
     private static async Task<IResult> CreateAsync(CreateCredentialRequest request, ICredentialService service, CancellationToken cancellationToken)
     {
-        var command = new CreateCredentialCommand(request.Label, request.Host, request.Username, request.Token);
+        var kind = request.Kind ?? CredentialKind.Token;
+        var command = new CreateCredentialCommand(request.Label, request.Host, request.Username, request.Token ?? "", kind, request.PrivateKey);
         var credential = await service.CreateAsync(command, cancellationToken);
 
         return Results.Created($"/api/credentials/{credential.Id}", credential.ToDto());

@@ -157,8 +157,8 @@ public sealed partial class GitConfigStore(IProcessRunner processRunner, DevHang
                 return false;
             }
 
-            using var askPass = auth is null ? null : AskPassScript.Create(Path.Combine(options.DataDir, "tmp"));
-            var environment = GitProcessEnvironment.Build(options, auth, askPass);
+            using var authFiles = GitAuthFiles.Create(options, auth);
+            var environment = GitProcessEnvironment.Build(options, auth, authFiles);
             var result = await RunAsync(["push", "-u", "origin", "main"], log, cancellationToken, environment);
 
             if (result.ExitCode != 0)

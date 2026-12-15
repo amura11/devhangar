@@ -269,7 +269,6 @@ docker compose version >/dev/null 2>&1 || fail "The Docker Compose plugin is mis
 
 LOGIN_USER="${SUDO_USER:-$(id -un)}"
 LOGIN_UID="$(id -u "$LOGIN_USER")"
-docker_gid="$(getent group docker | cut -d: -f3 || true)"
 
 default_socket="/run/user/${LOGIN_UID}/ssh-agent.socket"
 if [[ -S "${XDG_RUNTIME_DIR:-/nonexistent}/ssh-agent.socket" ]]; then
@@ -302,24 +301,25 @@ if [[ "${DEVHANGAR_CREATE_HOME:-}" == y ]] || { [[ "${DEVHANGAR_CREATE_HOME:-}" 
   DEVHANGAR_HOME="$DEVHANGAR_DATA_DIR/home"
 fi
 
-DOCKER_GID="${DOCKER_GID:-}"
-ask DOCKER_GID "Group id of the docker group" "${docker_gid:-999}"
-
 DEVHANGAR_BIND="${DEVHANGAR_BIND:-}"
 ask DEVHANGAR_BIND "Address to listen on (use your LAN or Tailscale IP; there is no login)" "0.0.0.0"
 
-SSH_AGENT_SOCKET="${SSH_AGENT_SOCKET:-}"
-ask SSH_AGENT_SOCKET "SSH agent socket on this host" "$default_socket"
+USE_SSH_AGENT=false
+if [[ -n "${SSH_AGENT_SOCKET:-}" ]] || confirm "Use this host's SSH agent for git over SSH? (No: add an SSH key in the UI instead)" "n"; then
+  USE_SSH_AGENT=true
+  ask SSH_AGENT_SOCKET "SSH agent socket on this host" "$default_socket"
+fi
 
 DEVHANGAR_IMAGE="${DEVHANGAR_IMAGE:-}"
 ask DEVHANGAR_IMAGE "Image to run (the tag is also the update channel)" "ghcr.io/amura11/devhangar:latest"
 
 require_absolute "Install directory" "$DEVHANGAR_INSTALL_DIR"
 require_absolute "Data directory" "$DEVHANGAR_DATA_DIR"
-require_absolute "SSH agent socket" "$SSH_AGENT_SOCKET"
+if [[ "$USE_SSH_AGENT" == true ]]; then
+  require_absolute "SSH agent socket" "$SSH_AGENT_SOCKET"
+fi
 
 [[ -z "$DEVHANGAR_UID" || "$DEVHANGAR_UID" =~ ^[0-9]+$ ]] || fail "User id must be a number"
-[[ "$DOCKER_GID" =~ ^[0-9]+$ ]] || fail "Docker group id must be a number"
 
 say ""
 resolve_service_user
@@ -346,6 +346,17 @@ else
     || fail "Could not download $REPO_RAW/docker-compose.yml (is the repository private? Copy the file by hand)."
 fi
 
+agent_file="$DEVHANGAR_INSTALL_DIR/docker-compose.ssh-agent.yml"
+if [[ "$USE_SSH_AGENT" == true ]]; then
+  say "Fetching docker-compose.ssh-agent.yml"
+  if [[ -n "$script_dir" && -f "$script_dir/../docker-compose.ssh-agent.yml" ]]; then
+    cp "$script_dir/../docker-compose.ssh-agent.yml" "$agent_file"
+  else
+    curl -fsSL "$REPO_RAW/docker-compose.ssh-agent.yml" -o "$agent_file" \
+      || fail "Could not download $REPO_RAW/docker-compose.ssh-agent.yml."
+  fi
+fi
+
 if [[ -f "$env_file" ]]; then
   backup="$env_file.bak.$(date +%Y%m%d%H%M%S)"
   cp "$env_file" "$backup"
@@ -357,20 +368,30 @@ umask 077
 cat >"$env_file" <<ENV
 # Written by scripts/install.sh. Edit freely.
 DEVHANGAR_DATA_DIR=$DEVHANGAR_DATA_DIR
-DEVHANGAR_UID=$DEVHANGAR_UID
+PUID=$DEVHANGAR_UID
+PGID=$SERVICE_GID
 DEVHANGAR_HOME=$DEVHANGAR_HOME
-DOCKER_GID=$DOCKER_GID
+DEVHANGAR_SELF_UPDATE=true
 DEVHANGAR_BIND=$DEVHANGAR_BIND
-SSH_AGENT_SOCKET=$SSH_AGENT_SOCKET
 DEVHANGAR_IMAGE=$DEVHANGAR_IMAGE
 ENV
 
+if [[ "$USE_SSH_AGENT" == true ]]; then
+  cat >>"$env_file" <<ENV
+SSH_AGENT_SOCKET=$SSH_AGENT_SOCKET
+COMPOSE_FILE=docker-compose.yml:docker-compose.ssh-agent.yml
+ENV
+fi
+
 if [[ "$(id -u)" == 0 ]]; then
   chown "$LOGIN_UID" "$compose_file" "$env_file"
+  [[ -f "$agent_file" ]] && chown "$LOGIN_UID" "$agent_file"
 fi
 
 say ""
-warn_about_ssh_agent
+if [[ "$USE_SSH_AGENT" == true ]]; then
+  warn_about_ssh_agent
+fi
 
 if [[ "$START" == true ]] && confirm "Pull the image and start DevHangar now?" "y"; then
   cd "$DEVHANGAR_INSTALL_DIR"
@@ -385,7 +406,7 @@ if [[ "$START" == true ]] && confirm "Pull the image and start DevHangar now?" "
 
   say ""
   say "DevHangar is starting: http://$shown_host:8080"
-  say "Next: open Settings and set the SSH host alias."
+  say "Next: open Settings, add an SSH key or token under Git credentials, and set the SSH host alias."
 else
   say "Done. Start it with:"
   say "  cd $DEVHANGAR_INSTALL_DIR && docker compose up -d"

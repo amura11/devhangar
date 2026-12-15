@@ -21,7 +21,12 @@ public sealed class UpdateServiceTests : IDisposable
     {
         Directory.CreateDirectory(_dataDir);
         var options = new DevHangarOptions { DataDir = _dataDir, Version = "1.0.0" };
-        _service = new UpdateService(options, _host, _registry, _settings, _operations, _backup, _cache, _time);
+        _service = CreateService(options);
+    }
+
+    private UpdateService CreateService(DevHangarOptions options)
+    {
+        return new UpdateService(options, _host, _registry, _settings, _operations, _backup, _cache, _time);
     }
 
     public void Dispose()
@@ -102,6 +107,31 @@ public sealed class UpdateServiceTests : IDisposable
         Assert.False(status.CanSelfUpdate);
         Assert.NotNull(status.Reason);
         Assert.Equal("1.0.0", status.Version);
+    }
+
+    [Fact]
+    public async Task Check_WithSelfUpdateTurnedOff_StillLooksForANewVersion()
+    {
+        var service = CreateService(new DevHangarOptions { DataDir = _dataDir, SelfUpdateEnabled = false });
+        _registry.Digest = "sha256:new";
+
+        var status = await service.CheckAsync(CancellationToken.None);
+
+        Assert.True(status.LastCheck?.UpdateAvailable);
+        Assert.False(status.CanSelfUpdate);
+        Assert.Contains("DEVHANGAR_SELF_UPDATE", status.Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StartUpdate_WithSelfUpdateTurnedOff_IsRefusedBeforeTouchingAnything()
+    {
+        var service = CreateService(new DevHangarOptions { DataDir = _dataDir, SelfUpdateEnabled = false });
+
+        var failure = await Assert.ThrowsAsync<DevHangarException>(() => service.StartUpdateAsync(CancellationToken.None));
+
+        Assert.Equal(DevHangarErrorKind.Conflict, failure.Kind);
+        Assert.Empty(_backup.Files);
+        Assert.Empty(_host.Launches);
     }
 
     [Fact]

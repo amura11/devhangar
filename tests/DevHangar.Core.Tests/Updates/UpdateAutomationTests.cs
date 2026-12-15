@@ -23,7 +23,7 @@ public sealed class UpdateAutomationTests : IDisposable
         Directory.CreateDirectory(_dataDir);
         var options = new DevHangarOptions { DataDir = _dataDir };
         _service = new UpdateService(options, _host, _registry, _settings, _operations, new FakeDatabaseBackup(), _cache, _time);
-        _automation = new UpdateAutomation(_service, _settings, _operations, _cache, _time);
+        _automation = new UpdateAutomation(options, _service, _settings, _operations, _cache, _time);
     }
 
     public void Dispose()
@@ -48,6 +48,20 @@ public sealed class UpdateAutomationTests : IDisposable
         await _automation.TickAsync(CancellationToken.None);
 
         Assert.Single(_host.Launches);
+    }
+
+    [Fact]
+    public async Task Tick_WithSelfUpdateTurnedOff_ChecksButNeverInstalls()
+    {
+        var options = new DevHangarOptions { DataDir = _dataDir, SelfUpdateEnabled = false };
+        var service = new UpdateService(options, _host, _registry, _settings, _operations, new FakeDatabaseBackup(), _cache, _time);
+        var automation = new UpdateAutomation(options, service, _settings, _operations, _cache, _time);
+        await EnableAutoUpdateAsync(2, 5);
+
+        await automation.TickAsync(CancellationToken.None);
+
+        Assert.True(_cache.Last?.UpdateAvailable);
+        Assert.Empty(_host.Launches);
     }
 
     [Fact]

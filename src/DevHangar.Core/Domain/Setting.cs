@@ -3,6 +3,7 @@ namespace DevHangar.Core.Domain;
 public class Setting
 {
     public const string SshHostAliasKey = "SshHostAlias";
+    public const string AdminPasswordHashKey = "AdminPasswordHash";
     public const string DefaultGitNameKey = "DefaultGitName";
     public const string DefaultGitEmailKey = "DefaultGitEmail";
     public const string IdleStopEnabledKey = "IdleStopEnabled";

@@ -4,6 +4,7 @@ public enum CredentialKind
 {
     SshAgent,
     Token,
+    SshKey,
 }
 
 public class GitCredential
@@ -18,7 +19,10 @@ public class GitCredential
 
     public string? Username { get; set; }
 
-    /// <summary>The token, encrypted with Data Protection. Never sent back to the UI.</summary>
+    /// <summary>The public half of an SshKey credential, safe to show so it can be added to the git host.</summary>
+    public string? PublicKey { get; set; }
+
+    /// <summary>The token or the private SSH key, encrypted with Data Protection. Never sent back to the UI.</summary>
     public string? EncryptedSecret { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }

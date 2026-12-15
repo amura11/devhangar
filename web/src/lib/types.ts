@@ -167,12 +167,43 @@ export interface GitStatus {
 	hasUpstream: boolean;
 }
 
+export interface AuthorizedKey {
+	id: string;
+	type: string;
+	fingerprint: string;
+	label: string;
+	line: string;
+}
+
+export interface SshServerInfo {
+	enabled: boolean;
+	running: boolean;
+	error: string | null;
+	port: number;
+	user: string;
+	defaultAlias: string;
+	hostKeyFingerprint: string | null;
+	keys: AuthorizedKey[];
+}
+
+export interface GeneratedClientKey {
+	key: AuthorizedKey;
+	privateKey: string;
+}
+
+export interface AuthStatus {
+	required: boolean;
+	passwordSet: boolean;
+	authenticated: boolean;
+}
+
 export interface Credential {
 	id: string;
 	label: string;
 	kind: string;
 	host: string;
 	username: string | null;
+	publicKey: string | null;
 	createdAt: string;
 }
 
@@ -180,7 +211,10 @@ export interface CreateCredentialRequest {
 	label: string;
 	host: string;
 	username?: string;
-	token: string;
+	kind?: 'Token' | 'SshKey';
+	token?: string;
+	/** For an SSH key: a private key to import. Empty or missing generates a new key. */
+	privateKey?: string;
 }
 
 export interface HostKey {

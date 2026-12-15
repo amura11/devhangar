@@ -1,5 +1,9 @@
 import type {
 	AppSettings,
+	AuthStatus,
+	AuthorizedKey,
+	GeneratedClientKey,
+	SshServerInfo,
 	CatalogItem,
 	ComposeService,
 	DiskUsageEntry,
@@ -55,6 +59,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 	const response = await fetch(path, { ...init, headers });
 
+	if (response.status === 401 && !path.startsWith('/api/auth')) {
+		location.assign('/login');
+	}
+
 	if (!response.ok) {
 		throw new ApiError(response.status, await readErrorMessage(response));
 	}
@@ -75,6 +83,26 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+	getSshInfo: () => request<SshServerInfo>('/api/ssh/'),
+
+	addSshKey: (label: string, publicKey: string) =>
+		request<AuthorizedKey>('/api/ssh/keys', { method: 'POST', body: JSON.stringify({ label, publicKey }) }),
+
+	generateSshKey: (label: string) =>
+		request<GeneratedClientKey>('/api/ssh/keys/generate', { method: 'POST', body: JSON.stringify({ label }) }),
+
+	removeSshKey: (id: string) => request<void>(`/api/ssh/keys/${id}`, { method: 'DELETE' }),
+
+	getAuthStatus: () => request<AuthStatus>('/api/auth/'),
+
+	setUpPassword: (setupToken: string, password: string) =>
+		request<void>('/api/auth/setup', { method: 'POST', body: JSON.stringify({ setupToken, password }) }),
+
+	logIn: (password: string) =>
+		request<void>('/api/auth/login', { method: 'POST', body: JSON.stringify({ password }) }),
+
+	logOut: () => request<void>('/api/auth/logout', { method: 'POST' }),
+
 	listWorkspaces: () => request<Workspace[]>('/api/workspaces'),
 
 	getWorkspace: (slug: string) => request<Workspace>(`/api/workspaces/${slug}`),

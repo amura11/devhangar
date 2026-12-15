@@ -107,8 +107,8 @@ public sealed class GitCliClient(IProcessRunner processRunner, DevHangarOptions 
         string description,
         CancellationToken cancellationToken)
     {
-        using var askPass = auth is null ? null : AskPassScript.Create(Path.Combine(options.DataDir, "tmp"));
-        var environment = GitProcessEnvironment.Build(options, auth, askPass);
+        using var authFiles = GitAuthFiles.Create(options, auth);
+        var environment = GitProcessEnvironment.Build(options, auth, authFiles);
         var request = new ProcessRequest("git", arguments, workingDirectory, environment);
 
         var result = await processRunner.RunAsync(request, log, cancellationToken);

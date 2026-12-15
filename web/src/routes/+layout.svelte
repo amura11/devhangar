@@ -5,6 +5,7 @@
 	import { themeState } from '$lib/theme.svelte';
 	import CircleArrowUp from '@lucide/svelte/icons/circle-arrow-up';
 	import { api } from '$lib/api';
+	import type { UpdateStatus } from '$lib/types';
 	import Box from '@lucide/svelte/icons/box';
 	import LayoutTemplate from '@lucide/svelte/icons/layout-template';
 	import Settings from '@lucide/svelte/icons/settings';
@@ -14,13 +15,19 @@
 	$effect(() => themeState.init());
 
 	let updateAvailable = $state(false);
+	let version = $state<string | null>(null);
+
+	function applyStatus(status: UpdateStatus): void {
+		version = status.version;
+		updateAvailable = status.lastCheck?.updateAvailable === true;
+	}
 
 	/** The server decides when to look; this only asks what it found, now and every half hour. */
 	$effect(() => {
 		const refresh = () =>
 			api
 				.getUpdateStatus()
-				.then((status) => (updateAvailable = status.lastCheck?.updateAvailable === true))
+				.then(applyStatus)
 				.catch(() => (updateAvailable = false));
 
 		refresh();
@@ -43,7 +50,7 @@
 	}
 </script>
 
-<div class="min-h-screen bg-surface-50-950">
+<div class="flex min-h-screen flex-col bg-surface-50-950">
 	<header class="grid grid-cols-[1fr_auto_1fr] items-center border-b border-surface-200-800 px-6">
 		<a href="/" class="py-3" aria-label="DevHangar">
 			<img src="/brand/logo-horizontal-light.svg" alt="DevHangar" class="h-8 w-auto dark:hidden" />
@@ -79,7 +86,13 @@
 			</a>
 		</div>
 	</header>
-	<main class="mx-auto max-w-[110rem] p-6">
+	<main class="mx-auto w-full max-w-[110rem] flex-1 p-6">
 		{@render children()}
 	</main>
+	<footer class="flex items-center justify-center gap-3 border-t border-surface-200-800 px-6 py-3 text-xs opacity-70">
+		<span>DevHangar {version ?? ''}</span>
+		{#if updateAvailable}
+			<a href="/settings#updates" class="font-medium text-success-500 hover:underline">Update available</a>
+		{/if}
+	</footer>
 </div>

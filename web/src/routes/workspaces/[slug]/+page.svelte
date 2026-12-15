@@ -179,7 +179,7 @@
 
 	function removeWhenDeleted(workspaceId: string) {
 		if (workspace?.id === workspaceId) {
-			goto('/');
+			goto('/workspaces');
 		}
 	}
 

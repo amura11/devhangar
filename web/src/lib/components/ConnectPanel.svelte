@@ -1,7 +1,10 @@
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
 	import Copy from '@lucide/svelte/icons/copy';
+	import HelpIcon from '@lucide/svelte/icons/circle-question-mark';
 	import IconButton from '$lib/components/IconButton.svelte';
+	import Modal from '$lib/components/Modal.svelte';
+	import SshServerPanel from '$lib/components/SshServerPanel.svelte';
 	import { api } from '$lib/api';
 	import type { ConnectInfo } from '$lib/types';
 
@@ -9,6 +12,7 @@
 
 	let info = $state<ConnectInfo | null>(null);
 	let copied = $state(false);
+	let helpOpen = $state(false);
 
 	async function load() {
 		info = await api.getConnectInfo(slug);
@@ -40,7 +44,10 @@
 		{/if}
 
 		{#if info.vscodeUri}
-			<a class="btn preset-filled-primary-500" href={info.vscodeUri}>Open in VS Code</a>
+			<div class="flex items-center gap-2">
+				<a class="btn preset-filled-primary-500" href={info.vscodeUri}>Open in VS Code</a>
+				<IconButton icon={HelpIcon} label="How to connect VS Code" small onclick={() => (helpOpen = true)} />
+			</div>
 		{/if}
 
 		{#if info.cliCommand}
@@ -67,3 +74,7 @@
 		{/if}
 	{/if}
 </section>
+
+<Modal bind:open={helpOpen} title="Connect VS Code" size="lg">
+	<SshServerPanel embedded />
+</Modal>

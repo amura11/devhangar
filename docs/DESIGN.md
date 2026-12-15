@@ -350,7 +350,8 @@ SignalR /hubs/events
 
 | Route | Purpose |
 |---|---|
-| `/` | Dashboard: workspace cards with status, quick actions and git indicator |
+| `/` | Dashboard: server/Docker stat tiles and a condensed workspace list with quick actions |
+| `/workspaces` | Workspace cards with status, git indicator, menu actions and bulk select |
 | `/workspaces/new` | Create wizard: repo → config (auto-detected / template / scratch) → options → create |
 | `/workspaces/[slug]` | Detail page with tabs: Overview (connect panel, status, stats), Logs (operations), Config (editor), Settings |
 | `/templates` | Template library: list, create, edit, import |

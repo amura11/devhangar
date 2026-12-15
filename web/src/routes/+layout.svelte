@@ -6,6 +6,7 @@
 	import CircleArrowUp from '@lucide/svelte/icons/circle-arrow-up';
 	import { api } from '$lib/api';
 	import Box from '@lucide/svelte/icons/box';
+	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import LayoutTemplate from '@lucide/svelte/icons/layout-template';
 	import Settings from '@lucide/svelte/icons/settings';
@@ -48,7 +49,8 @@
 	});
 
 	const pathname = $derived(page.url.pathname);
-	const onWorkspaces = $derived(pathname === '/' || pathname.startsWith('/workspaces'));
+	const onDashboard = $derived(pathname === '/');
+	const onWorkspaces = $derived(pathname.startsWith('/workspaces'));
 	const onTemplates = $derived(pathname.startsWith('/templates'));
 	const onSettings = $derived(pathname.startsWith('/settings'));
 	const onLogin = $derived(pathname.startsWith('/login'));
@@ -71,7 +73,11 @@
 			</a>
 
 			<nav class="flex gap-2" aria-label="Main">
-				<a href="/" class={linkClass(onWorkspaces)} aria-current={onWorkspaces ? 'page' : undefined}>
+				<a href="/" class={linkClass(onDashboard)} aria-current={onDashboard ? 'page' : undefined}>
+					<LayoutDashboard class="size-5" />
+					Dashboard
+				</a>
+				<a href="/workspaces" class={linkClass(onWorkspaces)} aria-current={onWorkspaces ? 'page' : undefined}>
 					<Box class="size-5" />
 					Workspaces
 				</a>

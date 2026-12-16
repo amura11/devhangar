@@ -90,7 +90,7 @@
 			workspaces = await api.listWorkspaces();
 			error = null;
 			loadGitStatuses();
-			await syncStatsSubscriptions();
+			syncStatsSubscriptions();
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Could not load workspaces';
 		} finally {
@@ -124,13 +124,13 @@
 		}
 	}
 
-	async function syncStatsSubscriptions() {
+	function syncStatsSubscriptions() {
 		const runningIds = new Set(workspaces.filter(isRunning).map((workspace) => workspace.id));
 
 		for (const id of runningIds) {
 			if (!watchedIds.has(id)) {
 				watchedIds.add(id);
-				await connection?.subscribeStats(id);
+				connection?.subscribeStats(id);
 			}
 		}
 
@@ -138,7 +138,7 @@
 			if (!runningIds.has(id)) {
 				watchedIds.delete(id);
 				delete usage[id];
-				await connection?.unsubscribeStats(id);
+				connection?.unsubscribeStats(id);
 			}
 		}
 	}
@@ -157,6 +157,12 @@
 
 	function applyStats(workspaceId: string, cpu: number, memory: number) {
 		usage[workspaceId] = { cpu, memory };
+	}
+
+	function reloadAfterReconnect(reconnected: boolean) {
+		if (reconnected) {
+			load();
+		}
 	}
 
 	function removeWorkspace(workspaceId: string) {
@@ -180,7 +186,8 @@
 		connection = connectEvents({
 			onStatusChanged: applyStatus,
 			onWorkspaceDeleted: removeWorkspace,
-			onStats: applyStats
+			onStats: applyStats,
+			onConnected: reloadAfterReconnect
 		});
 
 		load();

@@ -10,6 +10,7 @@
 	import IconButton from '$lib/components/IconButton.svelte';
 	import SshSetupWizard from '$lib/components/SshSetupWizard.svelte';
 	import { api } from '$lib/api';
+	import { copyText } from '$lib/clipboard';
 	import type { Credential, DiskUsageEntry, SystemCheck, SystemStatus } from '$lib/types';
 
 	let sshHostAlias = $state('');
@@ -102,7 +103,13 @@
 			return;
 		}
 
-		await navigator.clipboard.writeText(credential.publicKey);
+		const copied = await copyText(credential.publicKey);
+
+		if (!copied) {
+			error = 'Could not copy automatically. Select the key and copy it yourself.';
+			return;
+		}
+
 		copiedKeyId = credential.id;
 		setTimeout(() => (copiedKeyId = null), 2000);
 	}

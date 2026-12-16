@@ -6,6 +6,8 @@ import {
 	defaultKeyPath,
 	generateKeyCommand,
 	installKeyCommand,
+	placeDownloadedKeyCommand,
+	showPublicKeyCommand,
 	validateHostDetails,
 	type SshSetupInput
 } from './ssh-setup.ts';
@@ -114,5 +116,38 @@ describe('validateHostDetails', () => {
 	it('rejects a missing user or host', () => {
 		assert.notEqual(validateHostDetails(input({ user: ' ' })), null);
 		assert.notEqual(validateHostDetails(input({ host: '' })), null);
+	});
+});
+
+describe('showPublicKeyCommand', () => {
+	it('prints the public key next to the private key on Linux', () => {
+		const command = showPublicKeyCommand(input({ keyPath: '~/.ssh/id_ed25519' }));
+
+		assert.equal(command, 'cat "$HOME/.ssh/id_ed25519.pub"');
+	});
+
+	it('uses Get-Content on Windows', () => {
+		const command = showPublicKeyCommand(input({ os: 'windows', keyPath: '~/.ssh/id_ed25519' }));
+
+		assert.equal(command, 'Get-Content "$env:USERPROFILE\\.ssh\\id_ed25519.pub"');
+	});
+});
+
+describe('placeDownloadedKeyCommand', () => {
+	it('moves the downloaded key into ~/.ssh and restricts it to the owner on Linux', () => {
+		const command = placeDownloadedKeyCommand('linux');
+
+		assert.equal(
+			command,
+			['mkdir -p ~/.ssh', 'mv ~/Downloads/devhangar_ed25519 ~/.ssh/devhangar_ed25519', 'chmod 600 ~/.ssh/devhangar_ed25519'].join('\n')
+		);
+	});
+
+	it('resets the permissions with icacls on Windows', () => {
+		const command = placeDownloadedKeyCommand('windows');
+
+		assert.match(command, /^New-Item -ItemType Directory -Force "\$env:USERPROFILE\\\.ssh" \| Out-Null\n/);
+		assert.match(command, /Move-Item "\$env:USERPROFILE\\Downloads\\devhangar_ed25519" "\$env:USERPROFILE\\\.ssh\\devhangar_ed25519"/);
+		assert.match(command, /icacls .* \/inheritance:r \/grant:r "\$\(\$env:USERNAME\):\(R\)"$/);
 	});
 });

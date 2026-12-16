@@ -14,7 +14,8 @@ export interface CommonSshError {
 	meaning: string;
 }
 
-export const defaultKeyPath = '~/.ssh/devhangar_ed25519';
+export const generatedKeyFileName = 'devhangar_ed25519';
+export const defaultKeyPath = `~/.ssh/${generatedKeyFileName}`;
 
 export const commonSshErrors: CommonSshError[] = [
 	{
@@ -66,6 +67,34 @@ export function generateKeyCommand(input: SshSetupInput): string {
 	const comment = `devhangar-${input.alias.trim() || 'host'}`;
 
 	return `ssh-keygen -t ed25519 -f ${keyPath} -C "${comment}"`;
+}
+
+export function showPublicKeyCommand(input: SshSetupInput): string {
+	const publicKeyPath = shellPath(`${input.keyPath}.pub`, input.os);
+
+	if (input.os === 'windows') {
+		return `Get-Content ${publicKeyPath}`;
+	}
+
+	return `cat ${publicKeyPath}`;
+}
+
+// Windows OpenSSH refuses a private key that other accounts can read, so the permissions are reset as well.
+export function placeDownloadedKeyCommand(os: ClientOs): string {
+	if (os === 'windows') {
+		const source = `"$env:USERPROFILE\\Downloads\\${generatedKeyFileName}"`;
+		const target = `"$env:USERPROFILE\\.ssh\\${generatedKeyFileName}"`;
+
+		return [
+			'New-Item -ItemType Directory -Force "$env:USERPROFILE\\.ssh" | Out-Null',
+			`Move-Item ${source} ${target}`,
+			`icacls ${target} /inheritance:r /grant:r "$($env:USERNAME):(R)"`
+		].join('\n');
+	}
+
+	const target = `~/.ssh/${generatedKeyFileName}`;
+
+	return ['mkdir -p ~/.ssh', `mv ~/Downloads/${generatedKeyFileName} ${target}`, `chmod 600 ${target}`].join('\n');
 }
 
 export function installKeyCommand(input: SshSetupInput): string {

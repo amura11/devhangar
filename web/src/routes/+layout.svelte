@@ -5,6 +5,7 @@
 	import { themeState } from '$lib/theme.svelte';
 	import CircleArrowUp from '@lucide/svelte/icons/circle-arrow-up';
 	import { api } from '$lib/api';
+	import type { UpdateStatus } from '$lib/types';
 	import Box from '@lucide/svelte/icons/box';
 	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 	import LogOut from '@lucide/svelte/icons/log-out';
@@ -16,7 +17,13 @@
 	$effect(() => themeState.init());
 
 	let updateAvailable = $state(false);
+	let version = $state<string | null>(null);
 	let canLogOut = $state(false);
+
+	function applyStatus(status: UpdateStatus): void {
+		version = status.version;
+		updateAvailable = status.lastCheck?.updateAvailable === true;
+	}
 
 	async function logOut() {
 		await api.logOut();
@@ -39,7 +46,7 @@
 		const refresh = () =>
 			api
 				.getUpdateStatus()
-				.then((status) => (updateAvailable = status.lastCheck?.updateAvailable === true))
+				.then(applyStatus)
 				.catch(() => (updateAvailable = false));
 
 		refresh();
@@ -64,7 +71,7 @@
 	}
 </script>
 
-<div class="min-h-screen bg-surface-50-950">
+<div class="flex min-h-screen flex-col bg-surface-50-950">
 	{#if !onLogin}
 		<header class="grid grid-cols-[1fr_auto_1fr] items-center border-b border-surface-200-800 px-6">
 			<a href="/" class="py-3" aria-label="DevHangar">
@@ -111,7 +118,15 @@
 			</div>
 		</header>
 	{/if}
-	<main class="mx-auto max-w-[110rem] p-6">
+	<main class="mx-auto w-full max-w-[110rem] flex-1 p-6">
 		{@render children()}
 	</main>
+	{#if !onLogin}
+		<footer class="flex items-center justify-center gap-3 border-t border-surface-200-800 px-6 py-3 text-xs opacity-70">
+			<span>DevHangar {version ?? ''}</span>
+			{#if updateAvailable}
+				<a href="/settings#updates" class="font-medium text-success-500 hover:underline">Update available</a>
+			{/if}
+		</footer>
+	{/if}
 </div>

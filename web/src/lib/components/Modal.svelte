@@ -1,6 +1,7 @@
 <script lang="ts">
 	import X from '@lucide/svelte/icons/x';
 	import type { Snippet } from 'svelte';
+	import IconButton from './IconButton.svelte';
 
 	let {
 		open = $bindable(false),
@@ -11,7 +12,7 @@
 
 	let dialog: HTMLDialogElement;
 
-	const widthClass = $derived(size === 'lg' ? 'max-w-4xl' : 'max-w-xl');
+	const widthClass = $derived(size === 'lg' ? '[--dialog-max-width:56rem]' : '[--dialog-max-width:36rem]');
 
 	$effect(() => {
 		if (open && !dialog.open) {
@@ -22,28 +23,22 @@
 			dialog.close();
 		}
 	});
-
-	function onBackdropClick(event: MouseEvent) {
-		if (event.target === dialog) {
-			open = false;
-		}
-	}
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
 	bind:this={dialog}
-	class="card preset-filled-surface-100-900 m-auto max-h-[90vh] w-full {widthClass} overflow-y-auto p-0 text-inherit backdrop:bg-black/60"
+	closedby="any"
+	class="dialog preset-filled-surface-100-900 animate-dialog max-h-[90vh] w-full overflow-y-auto p-6 {widthClass}"
 	onclose={() => (open = false)}
-	onclick={onBackdropClick}
 >
 	{#if open}
-		<div class="space-y-4 p-6">
-			<div class="flex items-center justify-between gap-4">
-				<h2 class="h4">{title}</h2>
-				<button type="button" class="btn btn-sm preset-tonal" aria-label="Close" onclick={() => (open = false)}><X class="size-4" /></button>
-			</div>
+		<header class="flex items-center justify-between gap-4">
+			<h2 class="h4">{title}</h2>
+			<IconButton icon={X} label="Close" small onclick={() => (open = false)} />
+		</header>
+
+		<article class="space-y-4">
 			{@render children()}
-		</div>
+		</article>
 	{/if}
 </dialog>

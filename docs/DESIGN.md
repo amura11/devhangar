@@ -367,6 +367,8 @@ Notes:
 - Settings hold a **SSH host alias**: the name your clients use in `~/.ssh/config`, for example `macmini`.
 - DevHangar builds the URI using VS Code's nested remote authority format: `attached-container+<hex(json{containerName})>` combined with `ssh-remote+<alias>`. It opens at the container's `workspaceFolder`. Because of §5.4, the attach picker and VS Code's window title show `devhangar-<slug>` instead of a generated name.
 - **To verify in the M0 spike:** check that the nested URI works on current VS Code. If it doesn't, the first fallback is `dev-container+<hex(json{hostPath, configFile})>@ssh-remote+<alias>`, which also passes Detached Config paths. The manual fallback steps always work.
+- **SSH setup guide:** a wizard (Settings and the connect panel) walks through choosing or creating a key, entering the host details, installing the public key, writing the `~/.ssh/config` block and testing it. It runs entirely in the browser and only builds commands and text for the user to run on their own computer, so DevHangar never handles a private key. Commands come from `web/src/lib/ssh-setup.ts` for Linux, macOS and Windows (Windows is untested).
+- **Clipboard:** `navigator.clipboard` is unavailable over plain HTTP, which is the normal way to reach DevHangar on a LAN. Copy buttons go through `web/src/lib/clipboard.ts`, which falls back to a selection and `document.execCommand('copy')`.
 - Host prerequisites, shown on the Settings page as a checklist:
   - With the built-in SSH server (the default), nothing is needed on the host; see [PORTABLE_DEPLOYMENT.md](PORTABLE_DEPLOYMENT.md) §3.3. With `DEVHANGAR_SSH_PORT=0`, `sshd` must be running on the host (`systemctl enable --now sshd` on Arch).
   - The `docker` CLI is on the SSH user's `PATH`.

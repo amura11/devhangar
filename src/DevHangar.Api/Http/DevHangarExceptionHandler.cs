@@ -28,6 +28,8 @@ public sealed class DevHangarExceptionHandler : IExceptionHandler
             DevHangarErrorKind.NotFound => StatusCodes.Status404NotFound,
             DevHangarErrorKind.Conflict => StatusCodes.Status409Conflict,
             DevHangarErrorKind.Invalid => StatusCodes.Status400BadRequest,
+            DevHangarErrorKind.Unauthorized => StatusCodes.Status401Unauthorized,
+            DevHangarErrorKind.TooManyRequests => StatusCodes.Status429TooManyRequests,
             _ => StatusCodes.Status500InternalServerError,
         };
     }

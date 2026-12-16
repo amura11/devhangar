@@ -8,6 +8,7 @@ namespace DevHangar.Core.Updates;
 /// inside the chosen window. By default it only looks, and the user decides.
 /// </summary>
 public sealed class UpdateAutomation(
+    DevHangarOptions options,
     IUpdateService updates,
     ISettingsStore settings,
     IOperationStore operations,
@@ -30,7 +31,7 @@ public sealed class UpdateAutomation(
             await updates.CheckAsync(cancellationToken);
         }
 
-        if (configured.AutoUpdateEnabled)
+        if (configured.AutoUpdateEnabled && options.SelfUpdateEnabled)
         {
             await InstallIfAllowedAsync(configured, cancellationToken);
         }

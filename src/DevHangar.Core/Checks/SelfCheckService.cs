@@ -1,4 +1,5 @@
 using DevHangar.Core.Abstractions;
+using DevHangar.Core.Ssh;
 
 namespace DevHangar.Core.Checks;
 
@@ -6,7 +7,8 @@ public sealed class SelfCheckService(
     IContainerEngine containers,
     IDataDirectoryProbe dataDirectory,
     IProcessRunner processRunner,
-    DevHangarOptions options) : ISelfCheckService
+    DevHangarOptions options,
+    SshServerStatus sshServer) : ISelfCheckService
 {
     public async Task<IReadOnlyList<SystemCheck>> RunAsync(CancellationToken cancellationToken)
     {
@@ -14,6 +16,8 @@ public sealed class SelfCheckService(
         {
             await CheckDockerAsync(cancellationToken),
             await CheckSamePathAsync(cancellationToken),
+            CheckAuthentication(),
+            CheckSshServer(),
             CheckSshAgent(),
             await CheckToolAsync("git", "git", ["--version"], cancellationToken),
             await CheckToolAsync("ssh client", "ssh", ["-V"], cancellationToken),
@@ -70,13 +74,45 @@ public sealed class SelfCheckService(
         }
     }
 
+    private SystemCheck CheckSshServer()
+    {
+        const string name = "SSH server (VS Code)";
+
+        if (options.SshPort <= 0)
+        {
+            return new SystemCheck(name, CheckStatus.Pass, "Turned off. VS Code connects through the host's own SSH.");
+        }
+
+        if (sshServer.Running)
+        {
+            return new SystemCheck(name, CheckStatus.Pass, $"Listening on port {options.SshPort} inside the container. Publish that port to reach it.");
+        }
+
+        var reason = sshServer.Error ?? "It has not started yet.";
+
+        return new SystemCheck(name, CheckStatus.Warn, $"The built-in SSH server is not running: {reason}");
+    }
+
+    private SystemCheck CheckAuthentication()
+    {
+        if (options.AuthRequired)
+        {
+            return new SystemCheck("Authentication", CheckStatus.Pass, "The UI and API need the admin password.");
+        }
+
+        return new SystemCheck(
+            "Authentication",
+            CheckStatus.Warn,
+            "Turned off (DEVHANGAR_AUTH=disabled). Anyone who can reach this port controls the host. Keep it behind your own authentication.");
+    }
+
     private SystemCheck CheckSshAgent()
     {
         var socket = options.SshAuthSock;
 
         if (string.IsNullOrEmpty(socket))
         {
-            return new SystemCheck("SSH agent", CheckStatus.Warn, "DEVHANGAR_SSH_AUTH_SOCK is not set. Only HTTPS tokens will work for private repos.");
+            return new SystemCheck("SSH agent", CheckStatus.Pass, "No host agent mounted (optional). Use an SSH key or token credential in Settings for private repos.");
         }
 
         return File.Exists(socket)
@@ -112,6 +148,6 @@ public sealed class SelfCheckService(
 
     private string SamePathHint(string directory)
     {
-        return $"The Docker daemon does not see {directory} the way DevHangar does. Mount DEVHANGAR_DATA_DIR ({options.DataDir}) at the same absolute path inside and outside the container.";
+        return $"The Docker daemon does not see {directory} the way DevHangar does. Mount DEVHANGAR_DATA_DIR ({options.DataDir}) at the same absolute path inside and outside the container, or set DEVHANGAR_HOST_DATA_DIR to its path on the host.";
     }
 }

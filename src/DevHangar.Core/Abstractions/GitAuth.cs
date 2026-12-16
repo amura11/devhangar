@@ -1,6 +1,6 @@
 namespace DevHangar.Core.Abstractions;
 
 /// <summary>
-/// A username and token for HTTPS git operations.
+/// What git needs to authenticate: a username and token for HTTPS, or a private key for SSH.
 /// </summary>
-public record GitAuth(string Username, string Token);
+public record GitAuth(string Username, string Token, string? SshPrivateKey = null);

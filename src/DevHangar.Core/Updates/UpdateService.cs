@@ -26,7 +26,7 @@ public sealed class UpdateService(
     public async Task<UpdateStatus> GetStatusAsync(CancellationToken cancellationToken)
     {
         var self = await host.FindSelfAsync(cancellationToken);
-        var reason = DescribeWhyNot(self);
+        var reason = DescribeWhyNot(self) ?? DescribeIfDisabled();
         var inProgress = await host.IsUpdaterRunningAsync(cancellationToken);
         var lastUpdate = await ReadLastOutcomeAsync(cancellationToken);
 
@@ -43,7 +43,7 @@ public sealed class UpdateService(
     public async Task StartUpdateAsync(CancellationToken cancellationToken)
     {
         var self = await host.FindSelfAsync(cancellationToken);
-        var reason = DescribeWhyNot(self);
+        var reason = DescribeIfDisabled() ?? DescribeWhyNot(self);
 
         if (reason is not null || self?.Image is null)
         {
@@ -93,6 +93,17 @@ public sealed class UpdateService(
         await settings.SetAsync(Setting.AutoUpdateWindowEndKey, desired.WindowEndHour.ToString(CultureInfo.InvariantCulture), cancellationToken);
 
         return desired;
+    }
+
+    private string? DescribeIfDisabled()
+    {
+        if (options.SelfUpdateEnabled)
+        {
+            return null;
+        }
+
+        return "Self-update is turned off. Update DevHangar through the tool that runs it (Unraid, Portainer, Watchtower or "
+            + "docker compose), or set DEVHANGAR_SELF_UPDATE=true to let DevHangar update itself.";
     }
 
     private static string? DescribeWhyNot(SelfContainer? self)

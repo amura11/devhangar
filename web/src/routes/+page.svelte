@@ -1,87 +1,88 @@
 <script lang="ts">
-	import ListChecks from '@lucide/svelte/icons/list-checks';
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Play from '@lucide/svelte/icons/play';
 	import Plus from '@lucide/svelte/icons/plus';
+	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 	import Square from '@lucide/svelte/icons/square';
 	import { api } from '$lib/api';
 	import { connectEvents, type EventConnection } from '$lib/events';
 	import GitIndicator from '$lib/components/GitIndicator.svelte';
+	import IconButton from '$lib/components/IconButton.svelte';
 	import NewWorkspaceModal from '$lib/components/NewWorkspaceModal.svelte';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
-	import WorkspaceMenu from '$lib/components/WorkspaceMenu.svelte';
-	import type { GitStatus, Workspace, WorkspaceAction, WorkspaceStatus } from '$lib/types';
+	import type { DiskUsageEntry, GitStatus, SystemStatus, Workspace, WorkspaceAction, WorkspaceStatus } from '$lib/types';
 
-	let workspaces = $state<Workspace[]>([]);
-	let creating = $state(false);
-	let loading = $state(true);
-	let error = $state<string | null>(null);
-	let gitStatuses = $state<Record<string, GitStatus>>({});
-	let selecting = $state(false);
-	let selectedIds = $state<string[]>([]);
-	let actionError = $state<string | null>(null);
-
-	const busyStatuses: WorkspaceStatus[] = ['Creating', 'Cloning', 'Building', 'Deleting'];
-
-	const selectedWorkspaces = $derived(workspaces.filter((w) => selectedIds.includes(w.id)));
-	const startable = $derived(selectedWorkspaces.filter(isStartable));
-	const stoppable = $derived(selectedWorkspaces.filter(isStoppable));
-
-	function isStartable(workspace: Workspace) {
-		return !busyStatuses.includes(workspace.status) && workspace.status !== 'Running';
+	interface UsageSample {
+		cpu: number;
+		memory: number;
 	}
 
-	function isStoppable(workspace: Workspace) {
+	const busyStatuses: WorkspaceStatus[] = ['Creating', 'Cloning', 'Building', 'Deleting'];
+	const attentionStatuses: WorkspaceStatus[] = ['Error', 'NeedsConfig'];
+
+	let workspaces = $state<Workspace[]>([]);
+	let gitStatuses = $state<Record<string, GitStatus>>({});
+	let usage = $state<Record<string, UsageSample>>({});
+	let system = $state<SystemStatus | null>(null);
+	let disk = $state<DiskUsageEntry[] | null>(null);
+	let loading = $state(true);
+	let creating = $state(false);
+	let error = $state<string | null>(null);
+	let actionError = $state<string | null>(null);
+
+	let connection: EventConnection | null = null;
+	let watchedIds = new Set<string>();
+
+	const runningCount = $derived(workspaces.filter(isRunning).length);
+	const busyCount = $derived(workspaces.filter(isBusy).length);
+	const attentionCount = $derived(workspaces.filter(needsAttention).length);
+	const totalCpu = $derived(sumUsage('cpu'));
+	const totalMemory = $derived(sumUsage('memory'));
+
+	function isRunning(workspace: Workspace) {
 		return workspace.status === 'Running';
 	}
 
-	function toggleSelecting() {
-		selecting = !selecting;
-		selectedIds = [];
+	function isBusy(workspace: Workspace) {
+		return busyStatuses.includes(workspace.status);
 	}
 
-	function toggleSelected(workspace: Workspace) {
-		if (selectedIds.includes(workspace.id)) {
-			selectedIds = selectedIds.filter((id) => id !== workspace.id);
-		} else {
-			selectedIds = [...selectedIds, workspace.id];
+	function needsAttention(workspace: Workspace) {
+		return attentionStatuses.includes(workspace.status);
+	}
+
+	function sumUsage(field: keyof UsageSample): number {
+		let total = 0;
+
+		for (const sample of Object.values(usage)) {
+			total += sample[field];
 		}
+
+		return total;
 	}
 
-	function selectAll() {
-		selectedIds = workspaces.map((w) => w.id);
-	}
+	function formatMemory(bytes: number): string {
+		const gigabytes = bytes / 1024 / 1024 / 1024;
 
-	function selectNone() {
-		selectedIds = [];
-	}
-
-	async function runWorkspaceAction(workspace: Workspace, action: WorkspaceAction) {
-		actionError = null;
-
-		try {
-			await api.runAction(workspace.slug, action);
-		} catch (e) {
-			const message = e instanceof Error ? e.message : 'Action failed';
-			actionError = `${workspace.displayName}: ${message}`;
+		if (gigabytes >= 1) {
+			return `${gigabytes.toFixed(1)} GB`;
 		}
+
+		return `${(bytes / 1024 / 1024).toFixed(0)} MB`;
 	}
 
-	async function runBulkAction(targets: Workspace[], action: WorkspaceAction) {
-		actionError = null;
+	function formatUsage(workspace: Workspace): string {
+		const sample = usage[workspace.id];
 
-		const results = await Promise.allSettled(targets.map((w) => api.runAction(w.slug, action)));
-		const failures: string[] = [];
-
-		results.forEach((result, index) => {
-			if (result.status === 'rejected') {
-				const message = result.reason instanceof Error ? result.reason.message : 'Action failed';
-				failures.push(`${targets[index].displayName}: ${message}`);
-			}
-		});
-
-		if (failures.length > 0) {
-			actionError = failures.join('; ');
+		if (!sample) {
+			return '';
 		}
+
+		return `${sample.cpu.toFixed(1)}% · ${formatMemory(sample.memory)}`;
+	}
+
+	function diskRow(type: string): DiskUsageEntry | undefined {
+		return disk?.find((entry) => entry.type === type);
 	}
 
 	async function load() {
@@ -89,10 +90,27 @@
 			workspaces = await api.listWorkspaces();
 			error = null;
 			loadGitStatuses();
+			await syncStatsSubscriptions();
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Could not load workspaces';
 		} finally {
 			loading = false;
+		}
+	}
+
+	async function loadSystem() {
+		try {
+			system = await api.getSystem();
+		} catch {
+			system = null;
+		}
+	}
+
+	async function loadDisk() {
+		try {
+			disk = await api.getDiskUsage();
+		} catch {
+			disk = null;
 		}
 	}
 
@@ -106,6 +124,25 @@
 		}
 	}
 
+	async function syncStatsSubscriptions() {
+		const runningIds = new Set(workspaces.filter(isRunning).map((workspace) => workspace.id));
+
+		for (const id of runningIds) {
+			if (!watchedIds.has(id)) {
+				watchedIds.add(id);
+				await connection?.subscribeStats(id);
+			}
+		}
+
+		for (const id of [...watchedIds]) {
+			if (!runningIds.has(id)) {
+				watchedIds.delete(id);
+				delete usage[id];
+				await connection?.unsubscribeStats(id);
+			}
+		}
+	}
+
 	function applyStatus(workspaceId: string, status: string, message: string | null) {
 		const workspace = workspaces.find((w) => w.id === workspaceId);
 
@@ -115,22 +152,45 @@
 
 		workspace.status = status as WorkspaceStatus;
 		workspace.statusMessage = message;
+		syncStatsSubscriptions();
+	}
+
+	function applyStats(workspaceId: string, cpu: number, memory: number) {
+		usage[workspaceId] = { cpu, memory };
 	}
 
 	function removeWorkspace(workspaceId: string) {
 		workspaces = workspaces.filter((w) => w.id !== workspaceId);
-		selectedIds = selectedIds.filter((id) => id !== workspaceId);
+		delete usage[workspaceId];
+		watchedIds.delete(workspaceId);
+	}
+
+	async function runAction(workspace: Workspace, action: WorkspaceAction) {
+		actionError = null;
+
+		try {
+			await api.runAction(workspace.slug, action);
+		} catch (e) {
+			const message = e instanceof Error ? e.message : 'Action failed';
+			actionError = `${workspace.displayName}: ${message}`;
+		}
 	}
 
 	$effect(() => {
-		load();
-		const connection: EventConnection = connectEvents({
+		connection = connectEvents({
 			onStatusChanged: applyStatus,
-			onWorkspaceDeleted: removeWorkspace
+			onWorkspaceDeleted: removeWorkspace,
+			onStats: applyStats
 		});
 
+		load();
+		loadSystem();
+		loadDisk();
+
 		return () => {
-			connection.close();
+			connection?.close();
+			connection = null;
+			watchedIds = new Set();
 		};
 	});
 </script>
@@ -138,31 +198,58 @@
 <NewWorkspaceModal bind:open={creating} />
 
 <div class="mb-6 flex items-center justify-between">
-	<h1 class="h3">Workspaces</h1>
-	<div class="flex items-center gap-2">
-		{#if workspaces.length > 0}
-			<button class="btn {selecting ? 'preset-filled-primary-500' : 'preset-tonal'}" aria-pressed={selecting} onclick={toggleSelecting}>
-				<ListChecks class="size-4" />Select
-			</button>
-		{/if}
-		<button class="btn preset-filled-primary-500" onclick={() => (creating = true)}><Plus class="size-4" />New workspace</button>
-	</div>
+	<h1 class="h3">Dashboard</h1>
+	<button class="btn preset-filled-primary-500" onclick={() => (creating = true)}><Plus class="size-4" />New workspace</button>
 </div>
 
-{#if selecting}
-	<div class="card preset-tonal mb-4 flex flex-wrap items-center gap-2 p-3">
-		<span class="text-sm">{selectedIds.length} selected</span>
-		<button class="btn btn-sm preset-tonal" onclick={selectAll}>Select all</button>
-		<button class="btn btn-sm preset-tonal" onclick={selectNone}>Select none</button>
-		<span class="grow"></span>
-		<button class="btn btn-sm preset-filled-primary-500" disabled={startable.length === 0} onclick={() => runBulkAction(startable, 'start')}>
-			<Play class="size-4" />Start ({startable.length})
-		</button>
-		<button class="btn btn-sm preset-filled-primary-500" disabled={stoppable.length === 0} onclick={() => runBulkAction(stoppable, 'stop')}>
-			<Square class="size-4" />Stop ({stoppable.length})
-		</button>
+<div class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+	<div class="card preset-filled-surface-100-900 space-y-1 p-4">
+		<p class="text-xs uppercase opacity-60">Workspaces</p>
+		<p class="h3">{runningCount} <span class="text-base font-normal opacity-60">running of {workspaces.length}</span></p>
+		<p class="text-xs opacity-70">
+			{#if attentionCount > 0}
+				<span class="text-error-500">{attentionCount} need attention</span>
+			{:else if busyCount > 0}
+				{busyCount} busy
+			{:else}
+				All good
+			{/if}
+		</p>
 	</div>
-{/if}
+
+	<div class="card preset-filled-surface-100-900 space-y-1 p-4">
+		<p class="text-xs uppercase opacity-60">Running now</p>
+		<p class="h3">{totalCpu.toFixed(1)}% <span class="text-base font-normal opacity-60">CPU</span></p>
+		<p class="text-xs opacity-70">{formatMemory(totalMemory)} memory in use</p>
+	</div>
+
+	<div class="card preset-filled-surface-100-900 space-y-1 p-4">
+		<p class="text-xs uppercase opacity-60">Docker</p>
+		{#if system === null}
+			<p class="h3 opacity-60">…</p>
+		{:else if system.dockerVersion}
+			<p class="h3">{system.dockerVersion}</p>
+			<p class="text-xs text-success-500">Connected</p>
+		{:else}
+			<p class="h3 text-error-500">Unavailable</p>
+			<p class="truncate text-xs opacity-70" title={system.dockerError ?? ''}>{system.dockerError}</p>
+		{/if}
+	</div>
+
+	<div class="card preset-filled-surface-100-900 space-y-1 p-4">
+		<p class="text-xs uppercase opacity-60">Docker disk</p>
+		{#if disk === null}
+			<p class="h3 opacity-60">…</p>
+		{:else}
+			{@const images = diskRow('Images')}
+			{@const volumes = diskRow('Local Volumes')}
+			<p class="h3">{images?.size ?? '–'} <span class="text-base font-normal opacity-60">images</span></p>
+			<p class="text-xs opacity-70">
+				{volumes?.size ?? '–'} volumes · {images?.reclaimable ?? '–'} reclaimable
+			</p>
+		{/if}
+	</div>
+</div>
 
 {#if actionError}
 	<p class="card preset-filled-error-500 mb-4 p-3 text-sm">{actionError}</p>
@@ -177,43 +264,39 @@
 		<p>No workspaces yet. Create one from a git repository that has a devcontainer.</p>
 	</div>
 {:else}
-	<ul class="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+	<section class="card preset-filled-surface-100-900 divide-y divide-surface-200-800">
+		<div class="flex items-center justify-between p-4">
+			<h2 class="h5">Workspaces</h2>
+			<a href="/workspaces" class="btn btn-sm preset-tonal">All workspaces<ArrowRight class="size-4" /></a>
+		</div>
+
 		{#each workspaces as workspace (workspace.id)}
-			{@const selected = selectedIds.includes(workspace.id)}
-			<li class="card preset-filled-surface-100-900 relative space-y-2 p-4 hover:preset-filled-surface-200-800 {selected ? 'outline-primary-500 outline-2 outline' : ''}">
-				<div class="flex items-center justify-between gap-2">
-					<div class="flex min-w-0 items-center gap-2">
-						{#if selecting}
-							<input
-								type="checkbox"
-								class="checkbox relative z-10"
-								aria-label="Select {workspace.displayName}"
-								checked={selected}
-								onchange={() => toggleSelected(workspace)}
-							/>
-						{/if}
-						{#if selecting}
-							<button type="button" class="h5 truncate text-left after:absolute after:inset-0" onclick={() => toggleSelected(workspace)}>
-								{workspace.displayName}
-							</button>
-						{:else}
-							<a href="/workspaces/{workspace.slug}" class="h5 truncate after:absolute after:inset-0">{workspace.displayName}</a>
-						{/if}
-					</div>
-					<div class="flex items-center gap-2">
-						<StatusBadge status={workspace.status} />
-						<WorkspaceMenu {workspace} onAction={runWorkspaceAction} />
-					</div>
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 px-4">
+				<a href="/workspaces/{workspace.slug}" class="min-w-40 flex-1 truncate font-medium hover:underline">
+					{workspace.displayName}
+				</a>
+
+				<StatusBadge status={workspace.status} />
+
+				<div class="hidden min-w-40 sm:block">
+					<GitIndicator status={gitStatuses[workspace.id] ?? null} />
 				</div>
-				<p class="truncate text-sm opacity-70">{workspace.repoUrl}</p>
-				<GitIndicator status={gitStatuses[workspace.id] ?? null} />
-				{#if workspace.configSource === 'Detached' && workspace.repoHasConfig}
-					<span class="badge preset-filled-warning-500">Repo now has its own config</span>
-				{/if}
+
+				<span class="hidden w-36 text-right text-xs opacity-70 md:block">{formatUsage(workspace)}</span>
+
+				<div class="flex items-center gap-1">
+					{#if isRunning(workspace)}
+						<IconButton icon={RotateCw} label="Restart" small onclick={() => runAction(workspace, 'restart')} />
+						<IconButton icon={Square} label="Stop" small onclick={() => runAction(workspace, 'stop')} />
+					{:else}
+						<IconButton icon={Play} label="Start" small disabled={isBusy(workspace)} onclick={() => runAction(workspace, 'start')} />
+					{/if}
+				</div>
+
 				{#if workspace.statusMessage}
-					<p class="text-sm text-error-500">{workspace.statusMessage}</p>
+					<p class="basis-full text-sm text-error-500">{workspace.statusMessage}</p>
 				{/if}
-			</li>
+			</div>
 		{/each}
-	</ul>
+	</section>
 {/if}

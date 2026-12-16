@@ -5,6 +5,7 @@
 	import Save from '@lucide/svelte/icons/save';
 	import Trash from '@lucide/svelte/icons/trash';
 	import EnvVarEditor from '$lib/components/EnvVarEditor.svelte';
+	import SshServerPanel from '$lib/components/SshServerPanel.svelte';
 	import UpdatesPanel from '$lib/components/UpdatesPanel.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import { api } from '$lib/api';
@@ -28,6 +29,10 @@
 	let credHost = $state('github.com');
 	let credUsername = $state('');
 	let credToken = $state('');
+	let credKind = $state<'Token' | 'SshKey'>('Token');
+	let credImport = $state(false);
+	let credPrivateKey = $state('');
+	let copiedKeyId = $state<string | null>(null);
 	let message = $state<string | null>(null);
 	let error = $state<string | null>(null);
 
@@ -76,15 +81,28 @@
 				label: credLabel,
 				host: credHost,
 				username: credUsername || undefined,
-				token: credToken
+				kind: credKind,
+				token: credKind === 'Token' ? credToken : undefined,
+				privateKey: credKind === 'SshKey' && credImport ? credPrivateKey : undefined
 			});
 			credLabel = '';
 			credUsername = '';
 			credToken = '';
+			credPrivateKey = '';
 			credentials = await api.listCredentials();
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Could not save the credential';
 		}
+	}
+
+	async function copyPublicKey(credential: Credential) {
+		if (!credential.publicKey) {
+			return;
+		}
+
+		await navigator.clipboard.writeText(credential.publicKey);
+		copiedKeyId = credential.id;
+		setTimeout(() => (copiedKeyId = null), 2000);
 	}
 
 	async function removeCredential(id: string) {
@@ -168,7 +186,8 @@
 			<span class="label-text">SSH host alias</span>
 			<input class="input" bind:value={sshHostAlias} placeholder="macmini" />
 			<span class="text-xs opacity-70">
-				The name your computers use for this host in ~/.ssh/config. Used to build the “Open in VS Code” link.
+				The name your computers use in ~/.ssh/config. Used to build the “Open in VS Code” link. Empty means the built-in SSH
+				server (see Connect VS Code below).
 			</span>
 		</label>
 
@@ -224,31 +243,70 @@
 		<EnvVarEditor />
 	</section>
 
+	<SshServerPanel />
+
 	<UpdatesPanel />
 
 	<section class="card preset-filled-surface-100-900 space-y-4 p-6">
 		<h2 class="h5">Git credentials</h2>
 		<p class="text-xs opacity-70">
-			Personal access tokens are encrypted at rest and never shown again. Pick one when creating a workspace for an HTTPS repo.
+			Tokens and private keys are encrypted at rest and never shown again. Pick one when creating a workspace. For an SSH
+			key, add the public key below to your git host (on GitHub: Settings, SSH and GPG keys) before cloning.
 		</p>
 
 		{#if credentials.length > 0}
 			<ul class="space-y-2 text-sm">
 				{#each credentials as credential (credential.id)}
-					<li class="flex items-center justify-between gap-2">
-						<span>{credential.label} <span class="opacity-60">· {credential.host}{credential.username ? ` · ${credential.username}` : ''}</span></span>
-						<IconButton icon={Trash} label="Delete credential" small variant="preset-tonal-error" onclick={() => removeCredential(credential.id)} />
+					<li class="space-y-1">
+						<div class="flex items-center justify-between gap-2">
+							<span>
+								{credential.label}
+								<span class="opacity-60">· {credential.kind === 'SshKey' ? 'SSH key' : 'token'} · {credential.host}{credential.username ? ` · ${credential.username}` : ''}</span>
+							</span>
+							<IconButton icon={Trash} label="Delete credential" small variant="preset-tonal-error" onclick={() => removeCredential(credential.id)} />
+						</div>
+						{#if credential.publicKey}
+							<div class="flex items-center gap-2">
+								<code class="block flex-1 truncate rounded bg-surface-200-800 px-2 py-1 text-xs" title={credential.publicKey}>{credential.publicKey}</code>
+								<button type="button" class="btn btn-sm preset-tonal" onclick={() => copyPublicKey(credential)}>
+									{copiedKeyId === credential.id ? 'Copied' : 'Copy'}
+								</button>
+							</div>
+						{/if}
 					</li>
 				{/each}
 			</ul>
 		{/if}
 
 		<form class="grid gap-2" onsubmit={addCredential}>
+			<select class="select" bind:value={credKind}>
+				<option value="Token">Access token (HTTPS)</option>
+				<option value="SshKey">SSH key</option>
+			</select>
 			<input class="input" placeholder="Label" bind:value={credLabel} />
 			<input class="input" placeholder="Host (github.com)" bind:value={credHost} required />
-			<input class="input" placeholder="Username (optional)" bind:value={credUsername} />
-			<input class="input" type="password" autocomplete="off" placeholder="Token" bind:value={credToken} required />
-			<button class="btn preset-filled-primary-500" type="submit"><Plus class="size-4" />Add token</button>
+			{#if credKind === 'Token'}
+				<input class="input" placeholder="Username (optional)" bind:value={credUsername} />
+				<input class="input" type="password" autocomplete="off" placeholder="Token" bind:value={credToken} required />
+			{:else}
+				<label class="flex items-center gap-2 text-sm">
+					<input type="checkbox" class="checkbox" bind:checked={credImport} />
+					Import an existing private key instead of generating one
+				</label>
+				{#if credImport}
+					<textarea
+						class="textarea font-mono text-xs"
+						rows="6"
+						placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+						bind:value={credPrivateKey}
+						required
+					></textarea>
+					<p class="text-xs opacity-70">The key must not have a passphrase.</p>
+				{/if}
+			{/if}
+			<button class="btn preset-filled-primary-500" type="submit">
+				<Plus class="size-4" />{credKind === 'Token' ? 'Add token' : credImport ? 'Import key' : 'Generate key'}
+			</button>
 		</form>
 	</section>
 

@@ -12,6 +12,7 @@ public static class CredentialDtoExtensions
             credential.Kind,
             credential.Host,
             credential.Username,
+            credential.PublicKey,
             credential.CreatedAt);
     }
 }

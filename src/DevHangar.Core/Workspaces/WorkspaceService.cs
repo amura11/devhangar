@@ -1,6 +1,7 @@
 using DevHangar.Core.Abstractions;
 using DevHangar.Core.Domain;
 using DevHangar.Core.Git;
+using DevHangar.Core.Ssh;
 
 namespace DevHangar.Core.Workspaces;
 
@@ -15,6 +16,7 @@ public sealed class WorkspaceService(
     ISettingsStore settings,
     IWorkspaceFileSystem fileSystem,
     IOperationScheduler scheduler,
+    DevHangarOptions options,
     TimeProvider timeProvider) : IWorkspaceService
 {
     public async Task<IReadOnlyList<WorkspaceView>> ListAsync(CancellationToken cancellationToken)
@@ -178,6 +180,13 @@ public sealed class WorkspaceService(
     {
         var workspace = await workspaces.RequireAsync(idOrSlug, cancellationToken);
         var sshHostAlias = await settings.GetAsync(Setting.SshHostAliasKey, cancellationToken);
+
+        if (string.IsNullOrWhiteSpace(sshHostAlias) && options.SshPort > 0)
+        {
+            // Nothing set up for the host's own SSH: use the built-in server's alias, which the Settings page
+            // gives a ready-made ~/.ssh/config entry for.
+            sshHostAlias = SshServerService.DefaultAlias;
+        }
 
         return ConnectInfoBuilder.Build(workspace, sshHostAlias);
     }

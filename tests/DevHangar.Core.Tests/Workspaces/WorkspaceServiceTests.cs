@@ -28,6 +28,7 @@ public class WorkspaceServiceTests
             new FakeSettingsStore(),
             new FakeWorkspaceFileSystem(),
             _scheduler,
+            new DevHangarOptions { DataDir = "/data", SshPort = 0 },
             new FakeTimeProvider());
     }
 

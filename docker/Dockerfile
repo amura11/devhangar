@@ -27,8 +27,9 @@ LABEL org.opencontainers.image.title="DevHangar" \
       org.opencontainers.image.version="${VERSION}"
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git openssh-client ca-certificates curl \
- && rm -rf /var/lib/apt/lists/*
+ && apt-get install -y --no-install-recommends git openssh-client openssh-server ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /run/sshd
 
 # Docker CLI + buildx (talks to the host daemon via the mounted socket)
 COPY --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
@@ -50,7 +51,8 @@ RUN chmod 666 /etc/passwd /etc/group
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/devhangar-entrypoint
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     DEVHANGAR_VERSION=${VERSION}
-EXPOSE 8080
+# 2222 is the built-in SSH server for VS Code (DEVHANGAR_SSH_PORT; 0 turns it off).
+EXPOSE 8080 2222
 
 # The updater waits for this before it deletes the previous container, and rolls back if it never passes.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=3 \

@@ -19,13 +19,23 @@ public sealed class GitAuthProvider(ICredentialStore credentials, ISecretProtect
 
         var credential = await credentials.FindAsync(credentialId.Value, cancellationToken);
 
-        if (credential is null || credential.Kind != CredentialKind.Token || credential.EncryptedSecret is null)
+        if (credential is null || credential.EncryptedSecret is null)
         {
             return null;
         }
 
-        var token = protector.Unprotect(credential.EncryptedSecret);
+        var secret = protector.Unprotect(credential.EncryptedSecret);
 
-        return new GitAuth(credential.Username ?? "git", token);
+        if (credential.Kind == CredentialKind.SshKey)
+        {
+            return new GitAuth(credential.Username ?? "git", "", secret);
+        }
+
+        if (credential.Kind == CredentialKind.Token)
+        {
+            return new GitAuth(credential.Username ?? "git", secret);
+        }
+
+        return null;
     }
 }

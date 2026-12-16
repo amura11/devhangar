@@ -1,0 +1,12 @@
+# Optional add-on: lets DevHangar use the host's ssh-agent for git over SSH.
+# Most setups do not need it: add an SSH key under Settings, Git credentials instead.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.ssh-agent.yml up -d
+# or put COMPOSE_FILE=docker-compose.yml:docker-compose.ssh-agent.yml in .env.
+services:
+  devhangar:
+    environment:
+      DEVHANGAR_SSH_AUTH_SOCK: /ssh-agent.sock
+    volumes:
+      # The socket must exist before you start, or Docker creates a directory in its place.
+      - ${SSH_AGENT_SOCKET:?set SSH_AGENT_SOCKET to the host ssh-agent socket}:/ssh-agent.sock

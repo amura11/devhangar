@@ -117,6 +117,12 @@
 		workspace.statusMessage = message;
 	}
 
+	function reloadAfterReconnect(reconnected: boolean) {
+		if (reconnected) {
+			load();
+		}
+	}
+
 	function removeWorkspace(workspaceId: string) {
 		workspaces = workspaces.filter((w) => w.id !== workspaceId);
 		selectedIds = selectedIds.filter((id) => id !== workspaceId);
@@ -126,7 +132,8 @@
 		load();
 		const connection: EventConnection = connectEvents({
 			onStatusChanged: applyStatus,
-			onWorkspaceDeleted: removeWorkspace
+			onWorkspaceDeleted: removeWorkspace,
+			onConnected: reloadAfterReconnect
 		});
 
 		return () => {

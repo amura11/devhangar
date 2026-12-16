@@ -2,7 +2,9 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash from '@lucide/svelte/icons/trash';
 	import { api } from '$lib/api';
+	import CodeBlock from '$lib/components/CodeBlock.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
+	import { downloadTextFile } from '$lib/download';
 	import type { SshServerInfo } from '$lib/types';
 
 	let { embedded = false }: { embedded?: boolean } = $props();
@@ -17,7 +19,6 @@
 	let newPublicKey = $state('');
 	let generateLabel = $state('');
 	let justGenerated = $state(false);
-	let copied = $state(false);
 	let error = $state<string | null>(null);
 
 	const configSnippet = $derived(
@@ -64,7 +65,7 @@
 
 		try {
 			const generated = await api.generateSshKey(generateLabel);
-			download(keyFileName, generated.privateKey);
+			downloadTextFile(keyFileName, generated.privateKey);
 			generateLabel = '';
 			justGenerated = true;
 			await refresh();
@@ -82,22 +83,6 @@
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Could not remove the key';
 		}
-	}
-
-	/** The private key is only ever in this response, so it goes straight to a file. */
-	function download(fileName: string, text: string) {
-		const url = URL.createObjectURL(new Blob([text.endsWith('\n') ? text : text + '\n'], { type: 'text/plain' }));
-		const link = document.createElement('a');
-		link.href = url;
-		link.download = fileName;
-		link.click();
-		URL.revokeObjectURL(url);
-	}
-
-	async function copySnippet() {
-		await navigator.clipboard.writeText(configSnippet);
-		copied = true;
-		setTimeout(() => (copied = false), 2000);
 	}
 
 	$effect(() => {
@@ -194,8 +179,7 @@
 					<input class="input" bind:value={alias} />
 				</label>
 			</div>
-			<pre class="overflow-x-auto rounded bg-surface-200-800 p-3 text-xs">{configSnippet}</pre>
-			<button class="btn btn-sm preset-tonal" type="button" onclick={copySnippet}>{copied ? 'Copied' : 'Copy'}</button>
+			<CodeBlock text={configSnippet} />
 			<p class="text-xs opacity-70">
 				Use the address you reach DevHangar at, and the port that is published on the host if you changed it. The alias is also
 				used by the Open in VS Code links: leave the SSH host alias above empty to use <code>{info.defaultAlias}</code>, or set

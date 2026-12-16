@@ -53,7 +53,7 @@
 
 	async function refresh() {
 		workspace = await api.getWorkspace(slug);
-		await watchStats();
+		watchStats();
 		operations = await api.listOperations(workspace.id);
 		await loadGitStatus(false);
 	}
@@ -72,9 +72,28 @@
 		logLines = [];
 
 		await connection?.subscribeOperation(operationId);
+		await loadOperationLog(operationId);
+	}
 
+	async function loadOperationLog(operationId: string) {
 		const text = await api.getOperationLog(operationId);
+
+		if (operationId !== selectedOperationId) {
+			return;
+		}
+
 		logLines = text === '' ? [] : text.replace(/\n$/, '').split('\n');
+	}
+
+	async function onConnected(reconnected: boolean) {
+		if (reconnected) {
+			await refresh();
+		}
+
+		// Lines written before the subscription reached the server are only in the saved log.
+		if (selectedOperationId) {
+			await loadOperationLog(selectedOperationId);
+		}
 	}
 
 	function appendLogLine(operationId: string, line: string, stream: string) {
@@ -115,19 +134,19 @@
 		}
 	}
 
-	async function watchStats() {
+	function watchStats() {
 		const id = workspace?.id ?? null;
 		const running = workspace?.status === 'Running';
 
 		if (watchedId && (watchedId !== id || !running)) {
-			await connection?.unsubscribeStats(watchedId);
+			connection?.unsubscribeStats(watchedId);
 			watchedId = null;
 			cpu = null;
 			memory = null;
 		}
 
 		if (id && running && watchedId === null) {
-			await connection?.subscribeStats(id);
+			connection?.subscribeStats(id);
 			watchedId = id;
 		}
 	}
@@ -189,7 +208,8 @@
 			onOperationLog: appendLogLine,
 			onStats: applyStats,
 			onOperationFinished,
-			onWorkspaceDeleted: removeWhenDeleted
+			onWorkspaceDeleted: removeWhenDeleted,
+			onConnected
 		});
 
 		await refresh();

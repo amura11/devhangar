@@ -8,10 +8,13 @@
 	import SshServerPanel from '$lib/components/SshServerPanel.svelte';
 	import UpdatesPanel from '$lib/components/UpdatesPanel.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
+	import SshSetupWizard from '$lib/components/SshSetupWizard.svelte';
 	import { api } from '$lib/api';
+	import { copyText } from '$lib/clipboard';
 	import type { Credential, DiskUsageEntry, SystemCheck, SystemStatus } from '$lib/types';
 
 	let sshHostAlias = $state('');
+	let wizardOpen = $state(false);
 	let defaultGitName = $state('');
 	let defaultGitEmail = $state('');
 	let idleStopEnabled = $state(false);
@@ -100,7 +103,13 @@
 			return;
 		}
 
-		await navigator.clipboard.writeText(credential.publicKey);
+		const copied = await copyText(credential.publicKey);
+
+		if (!copied) {
+			error = 'Could not copy automatically. Select the key and copy it yourself.';
+			return;
+		}
+
 		copiedKeyId = credential.id;
 		setTimeout(() => (copiedKeyId = null), 2000);
 	}
@@ -179,6 +188,8 @@
 
 <h1 class="h3 mb-6">Settings</h1>
 
+<SshSetupWizard bind:open={wizardOpen} onSaved={load} />
+
 <div class="grid items-start gap-6 xl:grid-cols-2">
 	<form class="card preset-filled-surface-100-900 space-y-6 p-6 xl:col-span-2" onsubmit={save}>
 		<div class="grid gap-6 md:grid-cols-2 2xl:grid-cols-4">
@@ -189,6 +200,7 @@
 				The name your computers use in ~/.ssh/config. Used to build the “Open in VS Code” link. Empty means the built-in SSH
 				server (see Connect VS Code below).
 			</span>
+			<button type="button" class="btn btn-sm preset-tonal mt-1" onclick={() => (wizardOpen = true)}>SSH setup guide</button>
 		</label>
 
 		<fieldset class="space-y-2">

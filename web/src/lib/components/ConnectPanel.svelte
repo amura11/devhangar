@@ -1,31 +1,18 @@
 <script lang="ts">
-	import Check from '@lucide/svelte/icons/check';
-	import Copy from '@lucide/svelte/icons/copy';
 	import HelpIcon from '@lucide/svelte/icons/circle-question-mark';
+	import CodeBlock from '$lib/components/CodeBlock.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import SshServerPanel from '$lib/components/SshServerPanel.svelte';
+	import SshSetupWizard from '$lib/components/SshSetupWizard.svelte';
 	import { api } from '$lib/api';
 	import type { ConnectInfo } from '$lib/types';
 
 	let { slug }: { slug: string } = $props();
 
 	let info = $state<ConnectInfo | null>(null);
-	let copied = $state(false);
-	let helpOpen = $state(false);
+	let wizardOpen = $state(false);
 
 	async function load() {
 		info = await api.getConnectInfo(slug);
-	}
-
-	async function copyCommand() {
-		if (!info?.cliCommand) {
-			return;
-		}
-
-		await navigator.clipboard.writeText(info.cliCommand);
-		copied = true;
-		setTimeout(() => (copied = false), 1500);
 	}
 
 	$effect(() => {
@@ -43,22 +30,18 @@
 			<p class="text-sm opacity-80">{info.warning}</p>
 		{/if}
 
-		{#if info.vscodeUri}
-			<div class="flex items-center gap-2">
+		<div class="flex items-center gap-2">
+			{#if info.vscodeUri}
 				<a class="btn preset-filled-primary-500" href={info.vscodeUri}>Open in VS Code</a>
-				<IconButton icon={HelpIcon} label="How to connect VS Code" small onclick={() => (helpOpen = true)} />
-			</div>
-		{/if}
+			{/if}
+
+			<IconButton icon={HelpIcon} label="SSH setup guide" small onclick={() => (wizardOpen = true)} />
+		</div>
 
 		{#if info.cliCommand}
 			<div class="space-y-1">
 				<p class="text-sm opacity-70">Or run this on your computer:</p>
-				<div class="flex items-start gap-2">
-					<code class="flex-1 rounded-container bg-surface-200-800 p-2 text-xs break-all">
-						{info.cliCommand}
-					</code>
-					<IconButton icon={copied ? Check : Copy} label={copied ? 'Copied' : 'Copy command'} small onclick={copyCommand} />
-				</div>
+				<CodeBlock text={info.cliCommand} />
 			</div>
 		{/if}
 
@@ -75,6 +58,4 @@
 	{/if}
 </section>
 
-<Modal bind:open={helpOpen} title="Connect VS Code" size="lg">
-	<SshServerPanel embedded />
-</Modal>
+<SshSetupWizard bind:open={wizardOpen} onSaved={load} />

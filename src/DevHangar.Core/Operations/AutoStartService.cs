@@ -25,7 +25,7 @@ public sealed class AutoStartService(IServiceScopeFactory scopeFactory, ILogger<
                 var starter = scope.ServiceProvider.GetRequiredService<AutoStarter>();
                 var started = await starter.StartAsync(stoppingToken);
 
-                logger.LogInformation("Auto-start queued {Count} workspace(s)", started);
+                LogStarted(started);
 
                 return;
             }
@@ -39,5 +39,19 @@ public sealed class AutoStartService(IServiceScopeFactory scopeFactory, ILogger<
                 await Task.Delay(RetryDelay, stoppingToken);
             }
         }
+
+        logger.LogError("Auto-start gave up after {Attempts} attempts; workspaces marked for auto-start were not started", Attempts);
+    }
+
+    private void LogStarted(int started)
+    {
+        if (started == 0)
+        {
+            logger.LogDebug("Auto-start found no workspaces to start");
+
+            return;
+        }
+
+        logger.LogInformation("Auto-start queued {Count} workspace(s)", started);
     }
 }

@@ -74,6 +74,8 @@ You don't need to clone the repo. Set these in `.env`:
 
 If the GHCR packages are private, run `docker login ghcr.io` on the host first.
 
+The container log shows application events at Information and framework noise only from Warning up. To see more while debugging, set a log level per category with the standard ASP.NET Core variables, e.g. `Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command=Information` logs every SQL query, and `Logging__LogLevel__DevHangar=Debug` turns on DevHangar's own debug messages.
+
 Then open `http://<host>:8080`, sign in (see [Security](#security)), and create a workspace from any repo with a `.devcontainer/devcontainer.json`.
 
 ### Connecting VS Code

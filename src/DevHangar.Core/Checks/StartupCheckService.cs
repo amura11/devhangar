@@ -18,8 +18,15 @@ public sealed class StartupCheckService(IServiceScopeFactory scopeFactory, ILogg
 
         foreach (var check in checks)
         {
-            var level = check.Status == CheckStatus.Fail ? LogLevel.Error : LogLevel.Information;
+            var level = LevelFor(check.Status);
             logger.Log(level, "Self-check {Name}: {Status} - {Detail}", check.Name, check.Status, check.Detail);
         }
     }
+
+    private static LogLevel LevelFor(CheckStatus status) => status switch
+    {
+        CheckStatus.Fail => LogLevel.Error,
+        CheckStatus.Warn => LogLevel.Warning,
+        _ => LogLevel.Information,
+    };
 }

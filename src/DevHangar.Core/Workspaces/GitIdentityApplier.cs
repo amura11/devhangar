@@ -34,7 +34,7 @@ public sealed class GitIdentityApplier(IDevcontainerCli devcontainer, ISettingsS
 
         var request = new DevcontainerExecRequest(
             workspace.Id,
-            fileSystem.GetRepoDirectory(workspace.Slug),
+            fileSystem.GetRepoDirectory(workspace),
             configPath,
             ["git", "config", "--global", key, value]);
 

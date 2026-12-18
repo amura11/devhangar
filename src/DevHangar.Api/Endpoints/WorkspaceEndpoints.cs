@@ -14,6 +14,7 @@ public static class WorkspaceEndpoints
         group.MapGet("/{idOrSlug}", GetAsync);
         group.MapPatch("/{idOrSlug}", UpdateOptionsAsync);
         group.MapPost("/{idOrSlug}/duplicate", DuplicateAsync);
+        group.MapPost("/{idOrSlug}/repo-folder", RenameRepoFolderAsync);
         group.MapGet("/{idOrSlug}/ports", GetPortsAsync);
         group.MapGet("/{idOrSlug}/services", GetServicesAsync);
         group.MapDelete("/{idOrSlug}", DeleteAsync);
@@ -46,7 +47,13 @@ public static class WorkspaceEndpoints
         IWorkspaceService service,
         CancellationToken cancellationToken)
     {
-        var command = new CreateWorkspaceCommand(request.RepoUrl, request.Branch, request.Name, request.TemplateId, request.CredentialId);
+        var command = new CreateWorkspaceCommand(
+            request.RepoUrl,
+            request.Branch,
+            request.Name,
+            request.TemplateId,
+            request.CredentialId,
+            request.RepoFolder);
         var created = await service.CreateAsync(command, cancellationToken);
 
         var view = new WorkspaceView(created.Workspace, RepoHasConfig: false);
@@ -91,10 +98,21 @@ public static class WorkspaceEndpoints
         IWorkspaceService service,
         CancellationToken cancellationToken)
     {
-        var created = await service.DuplicateAsync(idOrSlug, request.Name, cancellationToken);
+        var created = await service.DuplicateAsync(idOrSlug, request.Name, request.RepoFolder, cancellationToken);
         var view = new WorkspaceView(created.Workspace, RepoHasConfig: false);
 
         return Results.Created($"/api/workspaces/{created.Workspace.Slug}", new CreateWorkspaceResponse(view.ToDto(), created.Operation.Id));
+    }
+
+    private static async Task<IResult> RenameRepoFolderAsync(
+        string idOrSlug,
+        RenameRepoFolderRequest request,
+        IWorkspaceService service,
+        CancellationToken cancellationToken)
+    {
+        var operation = await service.QueueRenameRepoFolderAsync(idOrSlug, request.RepoFolder, cancellationToken);
+
+        return Results.Accepted(value: new OperationAcceptedResponse(operation.Id));
     }
 
     private static async Task<IResult> GetPortsAsync(string idOrSlug, IWorkspaceRuntimeService service, CancellationToken cancellationToken)

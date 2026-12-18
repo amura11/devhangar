@@ -183,7 +183,7 @@ $DEVHANGAR_DATA_DIR/
 ├── ssh/known_hosts
 ├── workspaces/
 │   └── <slug>/
-│       ├── repo/                    # the git clone (this is the --workspace-folder)
+│       ├── <repo-folder>/           # the git clone (this is the --workspace-folder)
 │       └── ops/                     # raw operation logs (also indexed in DB)
 └── configs/                         # ← Config Store: its own git repo
     ├── .git/
@@ -195,14 +195,16 @@ $DEVHANGAR_DATA_DIR/
         └── <template-slug>/devcontainer.json (+ assets)
 ```
 
-Detached Configs live in a completely separate tree from `repo/`, so the workspace's git can't see them. `git clean -fdx`, branch switches, pulls and resets never affect them.
+`<repo-folder>` defaults to the repo's name (`git@github.com:owner/my-app.git` → `my-app`) and can be overridden when creating or duplicating a workspace. The devcontainer CLI mounts it at `/workspaces/<repo-folder>`, so tools that key on the path (such as Claude Code's per-project history) can tell workspaces apart. A name must be 1–100 letters, digits, `.`, `_` or `-` and start with a letter or digit. `ops`, `logs`, `tmp`, `cache`, `config` and `state` are reserved (case-insensitively) for DevHangar's own files; a repo with a reserved name gets `-repo` appended. Workspaces created before this change keep `repo`. Renaming the folder later is an operation: the clone is moved (failing first if the target exists), the container and any compose services are removed because their bind mount and compose project name come from the path, and the container is brought up again if it was running.
+
+Detached Configs live in a completely separate tree from the clone, so the workspace's git can't see them. `git clean -fdx`, branch switches, pulls and resets never affect them.
 
 ## 6. Detached Configs (the key feature)
 
 ### 6.1 Mechanism
 ```
 devcontainer up \
-  --workspace-folder  $DATA/workspaces/<slug>/repo \
+  --workspace-folder  $DATA/workspaces/<slug>/<repo-folder> \
   --config            $DATA/configs/workspaces/<slug>/devcontainer.json \
   --id-label          devhangar.workspace=<id> \
   --id-label          devhangar.managed=true \
@@ -214,8 +216,8 @@ devcontainer up \
 
 ### 6.2 Optional "materialize" mode
 Some workflows want the config **inside** the working tree, for example to use *Reopen in Container* or *Rebuild Container* from VS Code directly. For those, DevHangar can optionally:
-- Write the config to `repo/.devcontainer/`, and
-- Add `.devcontainer/` to **`repo/.git/info/exclude`**. This is a local-only ignore: it is never committed and is not shared.
+- Write the config to `<repo-folder>/.devcontainer/`, and
+- Add `.devcontainer/` to **`<repo-folder>/.git/info/exclude`**. This is a local-only ignore: it is never committed and is not shared.
 
 The UI warns about the trade-offs: `git clean -fdx` will delete it, and it conflicts if the repo later adds its own `.devcontainer/`. The default stays pure detached mode.
 

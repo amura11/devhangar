@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using DevHangar.Core.Abstractions;
+using DevHangar.Core.Domain;
 
 namespace DevHangar.Core.Tests.Fakes;
 
@@ -9,18 +10,25 @@ public sealed class FakeWorkspaceFileSystem : IWorkspaceFileSystem
 
     public Collection<string> DeletedWorkspaces { get; } = [];
 
-    public string GetRepoDirectory(string slug)
+    public string GetRepoDirectory(Workspace workspace)
     {
-        return $"/data/workspaces/{slug}/repo";
+        return $"/data/workspaces/{workspace.Slug}/{workspace.RepoFolder}";
     }
 
-    public bool IsCloned(string slug)
+    public bool IsCloned(Workspace workspace)
     {
         return Cloned;
     }
 
-    public void PrepareForClone(string slug)
+    public void PrepareForClone(Workspace workspace)
     {
+    }
+
+    public Collection<string> MovedTo { get; } = [];
+
+    public void MoveRepoFolder(Workspace workspace, string newRepoFolder)
+    {
+        MovedTo.Add(newRepoFolder);
     }
 
     public void DeleteWorkspace(string slug)
@@ -30,9 +38,9 @@ public sealed class FakeWorkspaceFileSystem : IWorkspaceFileSystem
 
     public Collection<string> Materialized { get; } = [];
 
-    public void MaterializeConfig(string slug, string sourceDirectory)
+    public void MaterializeConfig(Workspace workspace, string sourceDirectory)
     {
-        Materialized.Add(slug);
+        Materialized.Add(workspace.Slug);
     }
 
     public string GetOperationLogPath(string slug, Guid operationId, DateTimeOffset queuedAt, string kind)

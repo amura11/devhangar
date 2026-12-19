@@ -37,6 +37,7 @@ public sealed class WorkspaceService(
     {
         var repoUrl = ValidateRepoUrl(command.RepoUrl);
         var branch = ValidateBranch(command.Branch);
+        var repoFolder = ChooseRepoFolder(command.RepoFolder, repoUrl);
         await EnsureCredentialExistsAsync(command.CredentialId, cancellationToken);
         await EnsureHostIsTrustedAsync(repoUrl, cancellationToken);
 
@@ -49,6 +50,7 @@ public sealed class WorkspaceService(
             DisplayName = displayName,
             RepoUrl = repoUrl,
             Branch = branch,
+            RepoFolder = repoFolder,
             CredentialId = command.CredentialId,
             CreatedAt = timeProvider.GetUtcNow(),
         };
@@ -117,6 +119,33 @@ public sealed class WorkspaceService(
         return operation;
     }
 
+    public async Task<Operation> QueueRenameRepoFolderAsync(string idOrSlug, string newRepoFolder, CancellationToken cancellationToken)
+    {
+        var workspace = await workspaces.RequireAsync(idOrSlug, cancellationToken);
+
+        if (workspace.Status == WorkspaceStatus.Deleting)
+        {
+            throw DevHangarException.Conflict("The workspace is being deleted.");
+        }
+
+        var validated = RepoFolderName.Validate(newRepoFolder);
+
+        if (validated == workspace.RepoFolder)
+        {
+            throw DevHangarException.Invalid($"The repo is already in '{validated}'.");
+        }
+
+        var operation = CreateOperation(workspace, OperationKind.RenameRepoFolder);
+        operation.NewRepoFolder = validated;
+
+        operations.Add(operation);
+        await operations.SaveAsync(cancellationToken);
+
+        scheduler.Enqueue(operation.Id);
+
+        return operation;
+    }
+
     public async Task<Workspace> UpdateOptionsAsync(string idOrSlug, UpdateWorkspaceOptionsCommand command, CancellationToken cancellationToken)
     {
         var workspace = await workspaces.RequireAsync(idOrSlug, cancellationToken);
@@ -141,9 +170,10 @@ public sealed class WorkspaceService(
         return workspace;
     }
 
-    public async Task<CreatedWorkspace> DuplicateAsync(string idOrSlug, string? newName, CancellationToken cancellationToken)
+    public async Task<CreatedWorkspace> DuplicateAsync(string idOrSlug, string? newName, string? repoFolder, CancellationToken cancellationToken)
     {
         var source = await workspaces.RequireAsync(idOrSlug, cancellationToken);
+        var copyRepoFolder = ChooseDuplicateRepoFolder(source, repoFolder);
         var slug = await ChooseDuplicateSlugAsync(source, newName, cancellationToken);
 
         var copy = new Workspace
@@ -152,6 +182,7 @@ public sealed class WorkspaceService(
             DisplayName = string.IsNullOrWhiteSpace(newName) ? slug : newName.Trim(),
             RepoUrl = source.RepoUrl,
             Branch = source.Branch,
+            RepoFolder = copyRepoFolder,
             CredentialId = source.CredentialId,
             AutoStart = source.AutoStart,
             IdleStopMinutes = source.IdleStopMinutes,
@@ -268,7 +299,7 @@ public sealed class WorkspaceService(
 
     private WorkspaceView ToView(Workspace workspace)
     {
-        var repoDirectory = fileSystem.GetRepoDirectory(workspace.Slug);
+        var repoDirectory = fileSystem.GetRepoDirectory(workspace);
 
         return new WorkspaceView(workspace, devcontainer.HasRepoConfig(repoDirectory));
     }
@@ -337,6 +368,26 @@ public sealed class WorkspaceService(
         }
 
         return trimmed;
+    }
+
+    private static string ChooseRepoFolder(string? requested, string repoUrl)
+    {
+        if (string.IsNullOrWhiteSpace(requested))
+        {
+            return RepoFolderName.FromRepoUrl(repoUrl);
+        }
+
+        return RepoFolderName.Validate(requested);
+    }
+
+    private static string ChooseDuplicateRepoFolder(Workspace source, string? requested)
+    {
+        if (string.IsNullOrWhiteSpace(requested))
+        {
+            return source.RepoFolder;
+        }
+
+        return RepoFolderName.Validate(requested);
     }
 
     private async Task<string> ChooseSlugAsync(CreateWorkspaceCommand command, string repoUrl, CancellationToken cancellationToken)

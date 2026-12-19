@@ -14,6 +14,7 @@ public static class WorkspaceDtoExtensions
             workspace.DisplayName,
             workspace.RepoUrl,
             workspace.Branch,
+            workspace.RepoFolder,
             workspace.Status,
             workspace.CredentialId,
             workspace.AutoStart,

@@ -256,6 +256,52 @@ public class OperationRunnerTests
         Assert.Equal(WorkspaceStatus.Stopped, workspace.Status);
     }
 
+    [Fact]
+    public async Task Run_RenameRepoFolder_WhenRunning_MovesFolderRemovesServicesAndBringsUpFromNewPath()
+    {
+        AddComposeProject();
+        var operation = AddWorkspaceWithOperation(OperationKind.RenameRepoFolder, out var workspace);
+        operation.NewRepoFolder = "demo-app";
+        workspace.Status = WorkspaceStatus.Running;
+
+        await _runner.RunAsync(operation.Id, CancellationToken.None);
+
+        Assert.Equal(["demo-app"], _fileSystem.MovedTo);
+        Assert.Equal(["app-id", "db-id"], _containers.Removed);
+        Assert.Equal("/data/workspaces/demo/demo-app", _devcontainer.UpRequests.Single().WorkspaceFolder);
+        Assert.Equal("demo-app", workspace.RepoFolder);
+        Assert.Equal(WorkspaceStatus.Running, workspace.Status);
+    }
+
+    [Fact]
+    public async Task Run_RenameRepoFolder_WhenStopped_RemovesContainerAndStaysStopped()
+    {
+        _containers.Existing = new(Id: "container-1", Name: "devhangar-demo", State: "exited");
+        var operation = AddWorkspaceWithOperation(OperationKind.RenameRepoFolder, out var workspace);
+        operation.NewRepoFolder = "demo-app";
+        workspace.Status = WorkspaceStatus.Stopped;
+
+        await _runner.RunAsync(operation.Id, CancellationToken.None);
+
+        Assert.Equal(["container-1"], _containers.Removed);
+        Assert.Empty(_devcontainer.UpRequests);
+        Assert.Equal("demo-app", workspace.RepoFolder);
+        Assert.Equal(WorkspaceStatus.Stopped, workspace.Status);
+    }
+
+    [Fact]
+    public async Task Run_RenameRepoFolder_WhenNeedsConfig_KeepsWaitingForConfig()
+    {
+        var operation = AddWorkspaceWithOperation(OperationKind.RenameRepoFolder, out var workspace);
+        operation.NewRepoFolder = "demo-app";
+        workspace.Status = WorkspaceStatus.NeedsConfig;
+
+        await _runner.RunAsync(operation.Id, CancellationToken.None);
+
+        Assert.Equal("demo-app", workspace.RepoFolder);
+        Assert.Equal(WorkspaceStatus.NeedsConfig, workspace.Status);
+    }
+
     private void AddComposeProject()
     {
         var app = new ComposeService("demo_devcontainer", "app", new ContainerInfo("app-id", "devhangar-demo", "running"), "app-image", true);
@@ -268,7 +314,7 @@ public class OperationRunnerTests
 
     private Operation AddWorkspaceWithOperation(OperationKind kind, out Workspace workspace)
     {
-        workspace = new Workspace { Slug = "demo", DisplayName = "demo", RepoUrl = "https://example.com/o/demo" };
+        workspace = new Workspace { Slug = "demo", DisplayName = "demo", RepoUrl = "https://example.com/o/demo", RepoFolder = "repo" };
         var operation = new Operation { WorkspaceId = workspace.Id, Kind = kind, LogPath = "/log" };
 
         _workspaces.Add(workspace);

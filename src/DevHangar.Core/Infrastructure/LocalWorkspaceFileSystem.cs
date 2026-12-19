@@ -1,31 +1,53 @@
 using DevHangar.Core.Abstractions;
+using DevHangar.Core.Domain;
 
 namespace DevHangar.Core.Infrastructure;
 
 public sealed class LocalWorkspaceFileSystem(DevHangarOptions options) : IWorkspaceFileSystem
 {
-    public string GetRepoDirectory(string slug)
+    public string GetRepoDirectory(Workspace workspace)
     {
-        return Path.Combine(GetWorkspaceDirectory(slug), "repo");
+        return Path.Combine(GetWorkspaceDirectory(workspace.Slug), workspace.RepoFolder);
     }
 
-    public bool IsCloned(string slug)
+    public bool IsCloned(Workspace workspace)
     {
-        var gitDirectory = Path.Combine(GetRepoDirectory(slug), ".git");
+        var gitDirectory = Path.Combine(GetRepoDirectory(workspace), ".git");
 
         return Directory.Exists(gitDirectory);
     }
 
-    public void PrepareForClone(string slug)
+    public void PrepareForClone(Workspace workspace)
     {
-        Directory.CreateDirectory(GetWorkspaceDirectory(slug));
+        Directory.CreateDirectory(GetWorkspaceDirectory(workspace.Slug));
 
-        var repoDirectory = GetRepoDirectory(slug);
+        var repoDirectory = GetRepoDirectory(workspace);
 
         if (Directory.Exists(repoDirectory))
         {
             Directory.Delete(repoDirectory, recursive: true);
         }
+    }
+
+    public void MoveRepoFolder(Workspace workspace, string newRepoFolder)
+    {
+        var source = GetRepoDirectory(workspace);
+        var target = Path.Combine(GetWorkspaceDirectory(workspace.Slug), newRepoFolder);
+
+        if (!Directory.Exists(source))
+        {
+            return;
+        }
+
+        // Directory.Exists is case-insensitive on some hosts, so a case-only rename would look like a collision.
+        var isCaseOnlyRename = string.Equals(source, target, StringComparison.OrdinalIgnoreCase);
+
+        if (Directory.Exists(target) && !isCaseOnlyRename)
+        {
+            throw DevHangarException.Conflict($"{target} already exists. Move or delete it, then try again.");
+        }
+
+        Directory.Move(source, target);
     }
 
     public void DeleteWorkspace(string slug)
@@ -38,9 +60,9 @@ public sealed class LocalWorkspaceFileSystem(DevHangarOptions options) : IWorksp
         }
     }
 
-    public void MaterializeConfig(string slug, string sourceDirectory)
+    public void MaterializeConfig(Workspace workspace, string sourceDirectory)
     {
-        var repoDirectory = GetRepoDirectory(slug);
+        var repoDirectory = GetRepoDirectory(workspace);
         var target = Path.Combine(repoDirectory, ".devcontainer");
 
         if (Directory.Exists(target))

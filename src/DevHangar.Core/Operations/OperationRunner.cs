@@ -98,13 +98,14 @@ public sealed class OperationRunner(
             OperationKind.Pull => PullAsync(workspace, log, cancellationToken),
             OperationKind.Stop => StopAsync(workspace, operation, log, cancellationToken),
             OperationKind.Delete => DeleteAsync(workspace, operation, log, cancellationToken),
+            OperationKind.RenameRepoFolder => RenameRepoFolderAsync(workspace, operation, log, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(operation), operation.Kind, null),
         };
     }
 
     private async Task CreateAsync(Workspace workspace, ILogSink log, CancellationToken cancellationToken)
     {
-        if (fileSystem.IsCloned(workspace.Slug))
+        if (fileSystem.IsCloned(workspace))
         {
             WriteLine(log, LogChannel.Stdout, "→ Repo already cloned, skipping clone");
         }
@@ -120,7 +121,7 @@ public sealed class OperationRunner(
     {
         WriteLine(log, LogChannel.Stdout, "→ Detecting devcontainer config");
 
-        var repoDirectory = fileSystem.GetRepoDirectory(workspace.Slug);
+        var repoDirectory = fileSystem.GetRepoDirectory(workspace);
         var repoHasConfig = devcontainer.HasRepoConfig(repoDirectory);
         var usesDetached = workspace.ConfigSource == ConfigSource.Detached;
 
@@ -144,8 +145,8 @@ public sealed class OperationRunner(
         await SetStatusAsync(workspace, WorkspaceStatus.Cloning, null);
         WriteLine(log, LogChannel.Stdout, $"→ Cloning {workspace.RepoUrl}");
 
-        fileSystem.PrepareForClone(workspace.Slug);
-        var repoDirectory = fileSystem.GetRepoDirectory(workspace.Slug);
+        fileSystem.PrepareForClone(workspace);
+        var repoDirectory = fileSystem.GetRepoDirectory(workspace);
 
         var auth = await gitAuth.GetAuthAsync(workspace, cancellationToken);
 
@@ -165,7 +166,7 @@ public sealed class OperationRunner(
 
         var request = new DevcontainerUpRequest(
             workspace.Id,
-            fileSystem.GetRepoDirectory(workspace.Slug),
+            fileSystem.GetRepoDirectory(workspace),
             removeExisting,
             BuildWithoutCache: noCache,
             configPath,
@@ -202,7 +203,7 @@ public sealed class OperationRunner(
         if (workspace.MaterializeDetached)
         {
             WriteLine(log, LogChannel.Stdout, "→ Copying the Detached Config into .devcontainer (git-excluded)");
-            fileSystem.MaterializeConfig(workspace.Slug, directory);
+            fileSystem.MaterializeConfig(workspace, directory);
 
             return null;
         }
@@ -212,7 +213,7 @@ public sealed class OperationRunner(
 
     private async Task PullAsync(Workspace workspace, ILogSink log, CancellationToken cancellationToken)
     {
-        if (!fileSystem.IsCloned(workspace.Slug))
+        if (!fileSystem.IsCloned(workspace))
         {
             throw new DevHangarException("The repository has not been cloned yet.");
         }
@@ -220,7 +221,7 @@ public sealed class OperationRunner(
         WriteLine(log, LogChannel.Stdout, "→ Pulling (fast-forward only)");
 
         var auth = await gitAuth.GetAuthAsync(workspace, cancellationToken);
-        var repoDirectory = fileSystem.GetRepoDirectory(workspace.Slug);
+        var repoDirectory = fileSystem.GetRepoDirectory(workspace);
 
         await git.PullFastForwardAsync(repoDirectory, auth, log, cancellationToken);
     }
@@ -268,22 +269,11 @@ public sealed class OperationRunner(
     private async Task DeleteAsync(Workspace workspace, Operation operation, ILogSink log, CancellationToken cancellationToken)
     {
         await SetStatusAsync(workspace, WorkspaceStatus.Deleting, null);
-
-        var container = await containers.FindWorkspaceContainerAsync(workspace.Id, cancellationToken);
-
-        if (container is not null)
-        {
-            var services = await containers.ListComposeServicesAsync(container.Id, cancellationToken);
-
-            WriteLine(log, LogChannel.Stdout, $"→ Removing container {container.Name}");
-            await containers.RemoveAsync(container.Id, cancellationToken);
-
-            await RemoveOtherServicesAsync(services, container.Id, log, cancellationToken);
-        }
+        await RemoveContainerAndServicesAsync(workspace, log, cancellationToken);
 
         if (operation.KeepFiles)
         {
-            var repoDirectory = fileSystem.GetRepoDirectory(workspace.Slug);
+            var repoDirectory = fileSystem.GetRepoDirectory(workspace);
             WriteLine(log, LogChannel.Stdout, $"→ Keeping files in {repoDirectory}");
         }
         else
@@ -302,6 +292,60 @@ public sealed class OperationRunner(
         await workspaces.SaveAsync(CancellationToken.None);
 
         await events.WorkspaceDeletedAsync(workspace.Id);
+    }
+
+    /// <summary>
+    /// The container's bind mount and its compose project name both come from the folder path, so the container
+    /// cannot follow the folder: it is removed, and brought up again from the new path if it was running.
+    /// The folder moves first so that a name collision fails before anything else changes.
+    /// </summary>
+    private async Task RenameRepoFolderAsync(Workspace workspace, Operation operation, ILogSink log, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(operation.NewRepoFolder))
+        {
+            throw new DevHangarException("The operation has no new folder name.");
+        }
+
+        var wasRunning = workspace.Status == WorkspaceStatus.Running;
+
+        WriteLine(log, LogChannel.Stdout, $"→ Moving the repo folder from {workspace.RepoFolder} to {operation.NewRepoFolder}");
+        fileSystem.MoveRepoFolder(workspace, operation.NewRepoFolder);
+        workspace.RepoFolder = operation.NewRepoFolder;
+        await workspaces.SaveAsync(CancellationToken.None);
+
+        await RemoveContainerAndServicesAsync(workspace, log, cancellationToken);
+        workspace.ContainerId = null;
+        workspace.ContainerName = null;
+        workspace.RemoteWorkspaceFolder = null;
+
+        if (wasRunning)
+        {
+            await BringUpAsync(workspace, log, removeExisting: false, noCache: false, cancellationToken);
+
+            return;
+        }
+
+        if (workspace.Status != WorkspaceStatus.NeedsConfig)
+        {
+            await SetStatusAsync(workspace, WorkspaceStatus.Stopped, null);
+        }
+    }
+
+    private async Task RemoveContainerAndServicesAsync(Workspace workspace, ILogSink log, CancellationToken cancellationToken)
+    {
+        var container = await containers.FindWorkspaceContainerAsync(workspace.Id, cancellationToken);
+
+        if (container is null)
+        {
+            return;
+        }
+
+        var services = await containers.ListComposeServicesAsync(container.Id, cancellationToken);
+
+        WriteLine(log, LogChannel.Stdout, $"→ Removing container {container.Name}");
+        await containers.RemoveAsync(container.Id, cancellationToken);
+
+        await RemoveOtherServicesAsync(services, container.Id, log, cancellationToken);
     }
 
     private async Task<OperationOutcome> FailAsync(Operation operation, Workspace workspace, ILogSink log, string message)

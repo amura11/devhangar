@@ -1,4 +1,5 @@
 using DevHangar.Core.Domain;
+using DevHangar.Core.Workspaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace DevHangar.Data;
@@ -24,6 +25,9 @@ public class DevHangarDb(DbContextOptions<DevHangarDb> options) : DbContext(opti
             entity.HasIndex(workspace => workspace.Slug).IsUnique();
             entity.Property(workspace => workspace.Status).HasConversion<string>();
             entity.Property(workspace => workspace.ConfigSource).HasConversion<string>();
+
+            // Workspaces created before the folder was named after the repo were cloned into "repo".
+            entity.Property(workspace => workspace.RepoFolder).HasDefaultValue(RepoFolderName.Legacy);
         });
 
         modelBuilder.Entity<Operation>(entity =>

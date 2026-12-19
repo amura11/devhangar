@@ -8,6 +8,7 @@ public record WorkspaceDto(
     string DisplayName,
     string RepoUrl,
     string? Branch,
+    string RepoFolder,
     WorkspaceStatus Status,
     Guid? CredentialId,
     bool AutoStart,

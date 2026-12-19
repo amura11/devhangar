@@ -5,4 +5,5 @@ public record CreateWorkspaceCommand(
     string? Branch,
     string? Name,
     Guid? TemplateId = null,
-    Guid? CredentialId = null);
+    Guid? CredentialId = null,
+    string? RepoFolder = null);

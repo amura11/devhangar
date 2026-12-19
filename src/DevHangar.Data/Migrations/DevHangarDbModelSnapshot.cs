@@ -104,6 +104,9 @@ namespace DevHangar.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("NewRepoFolder")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("NoCache")
                         .HasColumnType("INTEGER");
 
@@ -239,6 +242,12 @@ namespace DevHangar.Data.Migrations
 
                     b.Property<string>("RemoteWorkspaceFolder")
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("RepoFolder")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("repo");
 
                     b.Property<string>("RepoUrl")
                         .IsRequired()

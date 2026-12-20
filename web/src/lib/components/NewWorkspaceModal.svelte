@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import Modal from './Modal.svelte';
 	import { api } from '$lib/api';
+	import { suggestCredential } from '$lib/repo-host';
 	import type { Credential, HostKeyCheck, Template } from '$lib/types';
 
 	let { open = $bindable(false) }: { open: boolean } = $props();
@@ -15,6 +16,8 @@
 	let templates = $state<Template[]>([]);
 	let credentialId = $state('');
 	let credentials = $state<Credential[]>([]);
+	let credentialChosenByUser = $state(false);
+	let suggestedCredential = $derived(suggestCredential(credentials, repoUrl));
 	let pendingHostKey = $state<HostKeyCheck | null>(null);
 	let submitting = $state(false);
 	let error = $state<string | null>(null);
@@ -26,6 +29,15 @@
 
 		api.listTemplates().then((list) => (templates = list)).catch(() => {});
 		api.listCredentials().then((list) => (credentials = list)).catch(() => {});
+	});
+
+	// Follow the repo URL with a credential for its host until the user picks one themselves.
+	$effect(() => {
+		if (credentialChosenByUser) {
+			return;
+		}
+
+		credentialId = suggestedCredential?.id ?? '';
 	});
 
 	async function submit(event: SubmitEvent) {
@@ -128,12 +140,15 @@
 
 	<label class="label">
 		<span class="label-text">Git credential (token or SSH key)</span>
-		<select class="select" bind:value={credentialId}>
+		<select class="select" bind:value={credentialId} onchange={() => (credentialChosenByUser = true)}>
 			<option value="">None (host SSH agent or public repo)</option>
 			{#each credentials as credential (credential.id)}
 				<option value={credential.id}>{credential.label} ({credential.host})</option>
 			{/each}
 		</select>
+		{#if !credentialChosenByUser && suggestedCredential}
+			<span class="text-xs opacity-70">Chosen because it is saved for {suggestedCredential.host}.</span>
+		{/if}
 	</label>
 
 	{#if pendingHostKey}

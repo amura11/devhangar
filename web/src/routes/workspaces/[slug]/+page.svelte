@@ -16,7 +16,7 @@
 	import { connectEvents, type EventConnection } from '$lib/events';
 	import ConfigTab from '$lib/components/ConfigTab.svelte';
 	import GitIndicator from '$lib/components/GitIndicator.svelte';
-	import ConnectPanel from '$lib/components/ConnectPanel.svelte';
+	import ConnectActions from '$lib/components/ConnectActions.svelte';
 	import LogViewer from '$lib/components/LogViewer.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import WorkspaceEnvironment from '$lib/components/WorkspaceEnvironment.svelte';
@@ -243,20 +243,37 @@
 		</form>
 	</Modal>
 
-	<div class="mb-6 flex flex-wrap items-center justify-between gap-2">
-		<div>
-			<h1 class="h3">{workspace.displayName}</h1>
-			<p class="text-sm opacity-70">{workspace.repoUrl}{workspace.branch ? ` @ ${workspace.branch}` : ''}</p>
-		</div>
-		<div class="flex items-center gap-3">
-			<StatsPanel {cpu} {memory} limit={memoryLimit} />
-			<StatusBadge status={workspace.status} />
-		</div>
-	</div>
+	<div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+		<div class="min-w-0 space-y-2">
+			<div>
+				<h1 class="h3">{workspace.displayName}</h1>
+				<p class="text-sm break-all opacity-70">{workspace.repoUrl}{workspace.branch ? ` @ ${workspace.branch}` : ''}</p>
+			</div>
 
-	<div class="mb-4 flex items-center gap-2">
-		<GitIndicator status={gitStatus} />
-		<IconButton icon={RefreshCw} label="Check remote" small onclick={() => loadGitStatus(true)} />
+			<div class="flex flex-wrap items-center gap-3">
+				<StatusBadge status={workspace.status} />
+				<StatsPanel {cpu} {memory} limit={memoryLimit} />
+				<span class="inline-flex items-center gap-1">
+					<GitIndicator status={gitStatus} />
+					<IconButton icon={RefreshCw} label="Check remote" small onclick={() => loadGitStatus(true)} />
+				</span>
+			</div>
+		</div>
+
+		<div class="flex flex-col items-end gap-3">
+			<ConnectActions {slug} />
+
+			<div class="flex flex-wrap items-center justify-end gap-2">
+				<IconButton icon={Play} label="Start" disabled={isBusy} onclick={() => runAction('start')} />
+				<IconButton icon={Square} label="Stop" disabled={isBusy} onclick={() => runAction('stop')} />
+				<IconButton icon={RotateCw} label="Restart" disabled={isBusy} onclick={() => runAction('restart')} />
+				<IconButton icon={Hammer} label="Rebuild" disabled={isBusy} onclick={() => runAction('rebuild')} />
+				<IconButton icon={Eraser} label="Rebuild (no cache)" disabled={isBusy} onclick={() => runAction('rebuild-no-cache')} />
+				<IconButton icon={Download} label="Pull" disabled={isBusy} onclick={() => runAction('pull')} />
+				<IconButton icon={Copy} label="Duplicate" disabled={isBusy} onclick={openDuplicate} />
+				<IconButton icon={Trash} label="Delete" variant="preset-tonal-error" disabled={isBusy} onclick={deleteWorkspace} />
+			</div>
+		</div>
 	</div>
 
 	{#if workspace.statusMessage}
@@ -265,17 +282,6 @@
 	{#if error}
 		<p class="mb-4 text-sm text-error-500">{error}</p>
 	{/if}
-
-	<div class="mb-6 flex flex-wrap items-center gap-2">
-		<IconButton icon={Play} label="Start" disabled={isBusy} onclick={() => runAction('start')} />
-		<IconButton icon={Square} label="Stop" disabled={isBusy} onclick={() => runAction('stop')} />
-		<IconButton icon={RotateCw} label="Restart" disabled={isBusy} onclick={() => runAction('restart')} />
-		<IconButton icon={Hammer} label="Rebuild" disabled={isBusy} onclick={() => runAction('rebuild')} />
-		<IconButton icon={Eraser} label="Rebuild (no cache)" disabled={isBusy} onclick={() => runAction('rebuild-no-cache')} />
-		<IconButton icon={Download} label="Pull" disabled={isBusy} onclick={() => runAction('pull')} />
-		<IconButton icon={Copy} label="Duplicate" disabled={isBusy} onclick={openDuplicate} />
-		<IconButton icon={Trash} label="Delete" variant="preset-tonal-error" disabled={isBusy} onclick={deleteWorkspace} />
-	</div>
 
 	{#if hasDrift}
 		<button class="mb-4 badge preset-filled-warning-500" onclick={() => (tab = 'config')}>
@@ -303,7 +309,6 @@
 	{:else}
 	<div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
 		<div class="space-y-4">
-			<ConnectPanel {slug} />
 			<ServicesPanel {slug} status={workspace.status} />
 			<PortsPanel {slug} running={workspace.status === 'Running'} />
 			{#key workspace.id}

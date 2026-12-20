@@ -1,84 +1,62 @@
 <script lang="ts">
+	import KeyRound from '@lucide/svelte/icons/key-round';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash from '@lucide/svelte/icons/trash';
 	import { api } from '$lib/api';
-	import CodeBlock from '$lib/components/CodeBlock.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
-	import { downloadTextFile } from '$lib/download';
-	import type { SshServerInfo } from '$lib/types';
+	import Modal from '$lib/components/Modal.svelte';
+	import SshSetupWizard from '$lib/components/SshSetupWizard.svelte';
+	import type { AuthorizedKey, SshServerInfo } from '$lib/types';
 
-	let { embedded = false }: { embedded?: boolean } = $props();
-
-	const keyFileName = 'devhangar_ed25519';
+	let { onSettingsChanged }: { onSettingsChanged?: () => void } = $props();
 
 	let info = $state<SshServerInfo | null>(null);
-	let host = $state(location.hostname);
-	let port = $state(2222);
-	let alias = $state('devhangar');
+	let wizardOpen = $state(false);
+	let wizardKeyId = $state<string | null>(null);
+	let addOpen = $state(false);
 	let newLabel = $state('');
 	let newPublicKey = $state('');
-	let generateLabel = $state('');
-	let justGenerated = $state(false);
+	let addError = $state<string | null>(null);
 	let error = $state<string | null>(null);
-
-	const configSnippet = $derived(
-		info
-			? [
-					`Host ${alias}`,
-					`    HostName ${host}`,
-					`    Port ${port}`,
-					`    User ${info.user}`,
-					`    IdentityFile ~/.ssh/${keyFileName}`
-				].join('\n')
-			: ''
-	);
-
-	async function load() {
-		const loaded = await api.getSshInfo();
-		const settings = await api.getSettings();
-
-		info = loaded;
-		port = loaded.port;
-		alias = settings.sshHostAlias || loaded.defaultAlias;
-	}
 
 	async function refresh() {
 		info = await api.getSshInfo();
 	}
 
+	function openWizard(keyId: string | null) {
+		wizardKeyId = keyId;
+		wizardOpen = true;
+	}
+
+	function openAdd() {
+		newLabel = '';
+		newPublicKey = '';
+		addError = null;
+		addOpen = true;
+	}
+
 	async function addKey(event: SubmitEvent) {
 		event.preventDefault();
-		error = null;
+		addError = null;
 
 		try {
-			await api.addSshKey(newLabel, newPublicKey);
-			newLabel = '';
-			newPublicKey = '';
+			await api.addSshKey(newLabel.trim(), newPublicKey.trim());
+			addOpen = false;
 			await refresh();
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Could not add the key';
+			addError = e instanceof Error ? e.message : 'Could not add the key';
 		}
 	}
 
-	async function generateKey() {
-		error = null;
-
-		try {
-			const generated = await api.generateSshKey(generateLabel);
-			downloadTextFile(keyFileName, generated.privateKey);
-			generateLabel = '';
-			justGenerated = true;
-			await refresh();
-		} catch (e) {
-			error = e instanceof Error ? e.message : 'Could not generate a key';
+	async function removeKey(key: AuthorizedKey) {
+		if (!confirm(`Remove ${key.label || 'this key'}? That computer can no longer connect.`)) {
+			return;
 		}
-	}
 
-	async function removeKey(id: string) {
 		error = null;
 
 		try {
-			await api.removeSshKey(id);
+			await api.removeSshKey(key.id);
 			await refresh();
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Could not remove the key';
@@ -86,14 +64,22 @@
 	}
 
 	$effect(() => {
-		load().catch((e) => (error = e instanceof Error ? e.message : 'Could not load the SSH server'));
+		refresh().catch((e) => (error = e instanceof Error ? e.message : 'Could not load the SSH server'));
 	});
 </script>
 
-<section class={embedded ? 'space-y-4' : 'card preset-filled-surface-100-900 space-y-4 p-6'}>
-	{#if !embedded}
+<section class="card preset-filled-surface-100-900 space-y-4 p-6">
+	<div class="flex items-center justify-between gap-2">
 		<h2 class="h5">Connect VS Code</h2>
-	{/if}
+		<div class="flex gap-2">
+			<button type="button" class="btn btn-sm preset-tonal" onclick={() => openWizard(null)}>
+				<KeyRound class="size-4" />Setup wizard
+			</button>
+			{#if info?.enabled}
+				<button type="button" class="btn btn-sm preset-tonal" onclick={openAdd}><Plus class="size-4" />Add key</button>
+			{/if}
+		</div>
+	</div>
 
 	{#if info && !info.enabled}
 		<p class="text-sm opacity-80">
@@ -102,93 +88,67 @@
 		</p>
 	{:else if info}
 		<p class="text-xs opacity-70">
-			DevHangar has its own SSH server, separate from the host's. Add your computer's key, paste the entry below into
-			<code>~/.ssh/config</code>, and the Open in VS Code links work.
-		</p>
-
-		<p class="text-sm">
+			Computers allowed to connect to DevHangar's built-in SSH server.
 			{#if info.running}
-				<span class="text-success-500">Running</span> on port {info.port} inside the container.
+				<span class="text-success-500">Running</span> on port {info.port}.
 			{:else}
 				<span class="text-warning-500">Not running.</span>
 				{info.error ?? 'It is still starting.'}
 			{/if}
 			{#if info.hostKeyFingerprint}
-				<span class="block text-xs opacity-70">Host key: {info.hostKeyFingerprint}</span>
+				<span class="block">Host key: {info.hostKeyFingerprint}</span>
 			{/if}
 		</p>
 
-		<div class="space-y-2 border-t border-surface-300-700 pt-4">
-			<h3 class="text-sm font-semibold">1. Allow your computer</h3>
-
-			{#if info.keys.length > 0}
-				<ul class="space-y-1 text-sm">
-					{#each info.keys as key (key.id)}
-						<li class="flex items-center justify-between gap-2">
-							<span>
-								{key.label || 'unnamed key'}
-								<span class="block text-xs opacity-60">{key.type} · {key.fingerprint}</span>
-							</span>
-							<IconButton icon={Trash} label="Remove key" small variant="preset-tonal-error" onclick={() => removeKey(key.id)} />
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				<p class="text-xs opacity-70">No computer is allowed yet.</p>
-			{/if}
-
-			<form class="grid gap-2" onsubmit={addKey}>
-				<input class="input" placeholder="Name (for example Work laptop)" bind:value={newLabel} />
-				<textarea
-					class="textarea font-mono text-xs"
-					rows="3"
-					placeholder="Paste a public key (the line from ~/.ssh/id_ed25519.pub)"
-					bind:value={newPublicKey}
-					required
-				></textarea>
-				<button class="btn preset-tonal" type="submit"><Plus class="size-4" />Add key</button>
-			</form>
-
-			<div class="flex flex-wrap items-center gap-2">
-				<input class="input w-56" placeholder="Name for a new key" bind:value={generateLabel} />
-				<button class="btn preset-tonal" type="button" onclick={generateKey}>Make a key for me</button>
-			</div>
-			<p class="text-xs opacity-70">
-				No key on that computer yet? This makes one and downloads the private half as <code>{keyFileName}</code>. Put it in
-				<code>~/.ssh/</code> (on Mac or Linux also run <code>chmod 600 ~/.ssh/{keyFileName}</code>). It is not kept here, so
-				download it only once.
-			</p>
-			{#if justGenerated}
-				<p class="text-xs text-success-500">Key downloaded and allowed.</p>
-			{/if}
-		</div>
-
-		<div class="space-y-2 border-t border-surface-300-700 pt-4">
-			<h3 class="text-sm font-semibold">2. Add this to ~/.ssh/config on that computer</h3>
-			<div class="grid gap-2 sm:grid-cols-3">
-				<label class="label">
-					<span class="label-text">Host name or IP</span>
-					<input class="input" bind:value={host} />
-				</label>
-				<label class="label">
-					<span class="label-text">Port</span>
-					<input class="input" type="number" min="1" max="65535" bind:value={port} />
-				</label>
-				<label class="label">
-					<span class="label-text">Alias</span>
-					<input class="input" bind:value={alias} />
-				</label>
-			</div>
-			<CodeBlock text={configSnippet} />
-			<p class="text-xs opacity-70">
-				Use the address you reach DevHangar at, and the port that is published on the host if you changed it. The alias is also
-				used by the Open in VS Code links: leave the SSH host alias above empty to use <code>{info.defaultAlias}</code>, or set
-				it to the same name.
-			</p>
-		</div>
+		{#if info.keys.length > 0}
+			<ul class="divide-y divide-surface-300-700 text-sm">
+				{#each info.keys as key (key.id)}
+					<li class="flex items-center justify-between gap-2 py-2">
+						<div class="min-w-0">
+							{key.label || 'unnamed key'}
+							<span class="block truncate text-xs opacity-60">{key.type} · {key.fingerprint}</span>
+						</div>
+						<div class="flex shrink-0 gap-1">
+							<button type="button" class="btn btn-sm preset-tonal" onclick={() => openWizard(key.id)}>Set up</button>
+							<IconButton icon={Trash} label="Remove key" small variant="preset-tonal-error" onclick={() => removeKey(key)} />
+						</div>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="text-sm opacity-70">No computer is allowed yet. Use the setup wizard to add one.</p>
+		{/if}
 	{/if}
 
 	{#if error}
 		<p class="text-sm text-error-500">{error}</p>
 	{/if}
 </section>
+
+<SshSetupWizard bind:open={wizardOpen} presetKeyId={wizardKeyId} onSaved={onSettingsChanged} onKeysChanged={refresh} />
+
+<Modal bind:open={addOpen} title="Add a key">
+	<form class="space-y-4" onsubmit={addKey}>
+		<label class="label">
+			<span class="label-text">Name</span>
+			<input class="input" placeholder="Work laptop" bind:value={newLabel} />
+		</label>
+		<label class="label">
+			<span class="label-text">Public key</span>
+			<textarea
+				class="textarea font-mono text-xs"
+				rows="4"
+				placeholder="The line from ~/.ssh/id_ed25519.pub"
+				bind:value={newPublicKey}
+				required
+			></textarea>
+			<span class="text-xs opacity-70">No key on that computer yet, or unsure how to set it up? Use the setup wizard instead.</span>
+		</label>
+
+		{#if addError}
+			<p class="text-sm text-error-500">{addError}</p>
+		{/if}
+
+		<button class="btn preset-filled-primary-500" type="submit"><Plus class="size-4" />Add key</button>
+	</form>
+</Modal>

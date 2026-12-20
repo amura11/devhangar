@@ -161,12 +161,20 @@ export interface ConfigVersion {
 	diff: string;
 }
 
+export interface GitCommit {
+	sha: string;
+	subject: string;
+	committedAt: string;
+}
+
 export interface GitStatus {
 	branch: string | null;
+	changedFileCount: number;
 	isDirty: boolean;
 	ahead: number;
 	behind: number;
 	hasUpstream: boolean;
+	lastCommit: GitCommit | null;
 }
 
 export interface AuthorizedKey {

@@ -5,7 +5,7 @@
 	import Square from '@lucide/svelte/icons/square';
 	import { api } from '$lib/api';
 	import { connectEvents, type EventConnection } from '$lib/events';
-	import GitIndicator from '$lib/components/GitIndicator.svelte';
+	import GitStatusLine from '$lib/components/GitStatusLine.svelte';
 	import NewWorkspaceModal from '$lib/components/NewWorkspaceModal.svelte';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 	import WorkspaceMenu from '$lib/components/WorkspaceMenu.svelte';
@@ -213,7 +213,7 @@
 					</div>
 				</div>
 				<p class="truncate text-sm opacity-70">{workspace.repoUrl}</p>
-				<GitIndicator status={gitStatuses[workspace.id] ?? null} />
+				<GitStatusLine status={gitStatuses[workspace.id] ?? null} class="relative z-10" />
 				{#if workspace.configSource === 'Detached' && workspace.repoHasConfig}
 					<span class="badge preset-filled-warning-500">Repo now has its own config</span>
 				{/if}

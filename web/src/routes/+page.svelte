@@ -6,7 +6,7 @@
 	import Square from '@lucide/svelte/icons/square';
 	import { api } from '$lib/api';
 	import { connectEvents, type EventConnection } from '$lib/events';
-	import GitIndicator from '$lib/components/GitIndicator.svelte';
+	import GitStatusLine from '$lib/components/GitStatusLine.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import NewWorkspaceModal from '$lib/components/NewWorkspaceModal.svelte';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
@@ -286,7 +286,7 @@
 				<StatusBadge status={workspace.status} />
 
 				<div class="hidden min-w-40 sm:block">
-					<GitIndicator status={gitStatuses[workspace.id] ?? null} />
+					<GitStatusLine status={gitStatuses[workspace.id] ?? null} compact />
 				</div>
 
 				<span class="hidden w-36 text-right text-xs opacity-70 md:block">{formatUsage(workspace)}</span>

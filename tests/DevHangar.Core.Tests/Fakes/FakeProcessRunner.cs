@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using DevHangar.Core.Abstractions;
 
 namespace DevHangar.Core.Tests.Fakes;
@@ -11,8 +12,12 @@ public sealed class FakeProcessRunner : IProcessRunner
     /// <summary>Lines written to the log sink while the process "runs", as git's stderr would be.</summary>
     public IReadOnlyList<string> LogLines { get; set; } = [];
 
+    public Collection<ProcessRequest> Requests { get; } = [];
+
     public Task<ProcessResult> RunAsync(ProcessRequest request, ILogSink log, CancellationToken cancellationToken)
     {
+        Requests.Add(request);
+
         foreach (var text in LogLines)
         {
             log.Write(new LogLine(LogChannel.Stdout, text));

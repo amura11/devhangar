@@ -13,7 +13,7 @@ public sealed class FakeGitClient : IGitClient
 
     public int Fetches { get; private set; }
 
-    public GitStatus Status { get; set; } = new("main", false, 0, 0, true);
+    public GitStatus Status { get; set; } = new("main", 0, 0, 0, true, null);
 
     public Task CloneAsync(
         string repoUrl,

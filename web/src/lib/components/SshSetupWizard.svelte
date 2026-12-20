@@ -28,8 +28,14 @@
 	import type { SshServerInfo } from '$lib/types';
 
 	type StepId = 'key' | 'host' | 'install' | 'config' | 'test';
+	type KeyChoice = 'have' | 'make' | 'allowed';
 
-	let { open = $bindable(false), onSaved }: { open: boolean; onSaved?: () => void } = $props();
+	let {
+		open = $bindable(false),
+		presetKeyId = null,
+		onSaved,
+		onKeysChanged
+	}: { open: boolean; presetKeyId?: string | null; onSaved?: () => void; onKeysChanged?: () => void } = $props();
 
 	const stepTitles: Record<StepId, string> = {
 		key: 'Your key',
@@ -47,7 +53,8 @@
 	let step = $state(0);
 	let info = $state<SshServerInfo | null>(null);
 	let os = $state<ClientOs>(detectOs());
-	let hasKey = $state(false);
+	let keyChoice = $state<KeyChoice>('make');
+	let selectedKeyId = $state('');
 	let keyPath = $state(defaultKeyPath);
 	let keyAllowed = $state(false);
 	let keyLabel = $state('');
@@ -68,6 +75,7 @@
 	const keyPathMissing = $derived(keyPath.trim() === '');
 	const currentAlias = $derived(savedAlias || (builtIn ? (info?.defaultAlias ?? '') : ''));
 	const aliasDiffers = $derived(alias.trim() !== '' && alias.trim() !== currentAlias);
+	const allowedKeys = $derived(builtIn && info !== null ? info.keys : []);
 
 	$effect(() => {
 		if (open) {
@@ -109,6 +117,8 @@
 				user = loaded.user;
 				port = String(loaded.port);
 			}
+
+			restoreKeyChoice();
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Could not load the SSH server details';
 		}
@@ -138,13 +148,58 @@
 		}
 	}
 
-	function chooseKey(existing: boolean) {
-		hasKey = existing;
+	/** Opened from a key in the list: start with that key picked. Otherwise keep the last choice if it still applies. */
+	function restoreKeyChoice() {
+		if (presetKeyId) {
+			keyChoice = 'allowed';
+			selectAllowedKey(presetKeyId);
+			return;
+		}
+
+		if (keyChoice === 'allowed') {
+			selectAllowedKey(selectedKeyId);
+		}
+	}
+
+	function chooseKey(choice: KeyChoice) {
+		keyChoice = choice;
+		keyAllowed = false;
 		error = null;
 
-		if (!existing) {
+		if (choice === 'make') {
 			keyPath = defaultKeyPath;
 		}
+
+		if (choice === 'allowed') {
+			selectAllowedKey(selectedKeyId);
+		}
+	}
+
+	function choiceClass(choice: KeyChoice): string {
+		return keyChoice === choice ? 'preset-filled-primary-500' : 'preset-tonal';
+	}
+
+	function selectAllowedKey(id: string) {
+		const key = allowedKeys.find((candidate) => candidate.id === id);
+
+		if (!key) {
+			selectedKeyId = '';
+			keyAllowed = false;
+			return;
+		}
+
+		selectedKeyId = key.id;
+		keyLabel = key.label;
+		keyAllowed = true;
+	}
+
+	function onAllowedKeyChange(event: Event & { currentTarget: HTMLSelectElement }) {
+		selectAllowedKey(event.currentTarget.value);
+	}
+
+	async function keysChanged() {
+		info = await api.getSshInfo();
+		onKeysChanged?.();
 	}
 
 	async function createKey() {
@@ -156,6 +211,7 @@
 			downloadTextFile(generatedKeyFileName, generated.privateKey);
 			keyPath = defaultKeyPath;
 			keyAllowed = true;
+			await keysChanged();
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Could not make a key';
 		} finally {
@@ -170,6 +226,7 @@
 		try {
 			await api.addSshKey(keyLabel.trim(), publicKey.trim());
 			keyAllowed = true;
+			await keysChanged();
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Could not add the key';
 		} finally {
@@ -262,16 +319,40 @@
 							<div class="space-y-3">
 								<p class="text-sm">Do you already have an SSH key on this computer that you want to use?</p>
 
-								<div class="flex gap-2">
-									<button type="button" class="btn {hasKey ? 'preset-filled-primary-500' : 'preset-tonal'}" onclick={() => chooseKey(true)}>
-										Yes, I have one
-									</button>
-									<button type="button" class="btn {hasKey ? 'preset-tonal' : 'preset-filled-primary-500'}" onclick={() => chooseKey(false)}>
-										No, make one
-									</button>
+								<div class="flex flex-wrap gap-2">
+									<button type="button" class="btn {choiceClass('have')}" onclick={() => chooseKey('have')}>Yes, I have one</button>
+									<button type="button" class="btn {choiceClass('make')}" onclick={() => chooseKey('make')}>No, make one</button>
+									{#if allowedKeys.length > 0}
+										<button type="button" class="btn {choiceClass('allowed')}" onclick={() => chooseKey('allowed')}>
+											Use a key that's already allowed
+										</button>
+									{/if}
 								</div>
 
-								{#if hasKey}
+								{#if keyChoice === 'allowed'}
+									<label class="label">
+										<span class="label-text">Allowed key</span>
+										<select class="select" value={selectedKeyId} onchange={onAllowedKeyChange}>
+											<option value="" disabled>Pick a key</option>
+											{#each allowedKeys as key (key.id)}
+												<option value={key.id}>{key.label || 'unnamed key'} · {key.fingerprint}</option>
+											{/each}
+										</select>
+									</label>
+
+									<label class="label">
+										<span class="label-text">Path to the private key on this computer</span>
+										<input class="input" bind:value={keyPath} placeholder={defaultKeyPath} />
+										<span class="text-xs opacity-70">
+											DevHangar only has the public half, so it cannot tell where the private key is. Keys it made are usually at
+											<code>{defaultKeyPath}</code>.
+										</span>
+									</label>
+
+									{#if keyAllowed}
+										<p class="text-sm text-success-500">This key is allowed. Press Next.</p>
+									{/if}
+								{:else if keyChoice === 'have'}
 									<label class="label">
 										<span class="label-text">Path to your private key</span>
 										<input class="input" bind:value={keyPath} placeholder="~/.ssh/id_ed25519" />
@@ -291,9 +372,6 @@
 											<input class="input w-56" placeholder="Name (for example Work laptop)" bind:value={keyLabel} disabled={keyAllowed} />
 											<button type="button" class="btn preset-filled-primary-500" disabled={working || keyAllowed || publicKey.trim() === ''} onclick={allowKey}>
 												Allow this key
-											</button>
-											<button type="button" class="btn btn-sm preset-tonal" disabled={keyAllowed} onclick={() => (keyAllowed = true)}>
-												It is already allowed
 											</button>
 										</div>
 

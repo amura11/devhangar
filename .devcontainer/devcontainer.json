@@ -11,6 +11,8 @@
     // image is Ubuntu 26.04 "resolute", where Microsoft's moby packages don't exist.
     "ghcr.io/devcontainers/features/docker-in-docker:2": { "moby": false },
     "ghcr.io/devcontainers/features/github-cli:1": {},
+    // Claude Code CLI, for terminals outside VS Code (DevHangar's browser terminal, docker exec).
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {},
     // Task runner for the verb:noun commands in Taskfile.yml.
     "ghcr.io/devcontainers-extra/features/go-task:1": {}
   },
@@ -19,25 +21,19 @@
     "DEVHANGAR_DATA_DIR": "/devhangar-data",
     "ASPNETCORE_ENVIRONMENT": "Development",
     "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
-    "DOTNET_NOLOGO": "1"
+    "DOTNET_NOLOGO": "1",
+    // Keeps .claude.json inside the shared volume too. containerEnv rather than remoteEnv
+    // so terminals that don't go through VS Code (docker exec) see it as well.
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
   },
 
-  // Tokens come from the host environment so nothing is mounted across OSes.
-  //   GH_TOKEN:                  `gh auth token`
-  //   CLAUDE_CODE_OAUTH_TOKEN:   `claude setup-token`
-  // Set them in your shell profile / system env BEFORE launching VS Code.
-  "remoteEnv": {
-    "GH_TOKEN": "${localEnv:GH_TOKEN}",
-    // Keeps .claude.json inside the mounted volume so it survives rebuilds too.
-    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
-    "CLAUDE_CODE_OAUTH_TOKEN": "${localEnv:CLAUDE_CODE_OAUTH_TOKEN}"
-  },
-
-  // ${devcontainerId} is unique per container, so no per-project slug is needed.
   "mounts": [
-    // Persists Claude Code config/login/session history across container rebuilds.
-    "source=claude-config-${devcontainerId},target=/home/vscode/.claude,type=volume",
+    // Shared logins: fixed volume names, so every devcontainer on this Docker host mounts the
+    // same two volumes. Log in once anywhere and every container sees it. See devcontainer-helper.sh.
+    "source=shared-claude-config,target=/home/vscode/.claude,type=volume",
+    "source=shared-gh-config,target=/home/vscode/.config/gh,type=volume",
     // Persist DevHangar's data dir (SQLite DB, clones, Config Store) across rebuilds.
+    // ${devcontainerId} is unique per container, so this one is NOT shared.
     "source=devhangar-dev-data-${devcontainerId},target=/devhangar-data,type=volume"
   ],
 
@@ -47,12 +43,9 @@
     "8080": { "label": "API", "onAutoForward": "silent" }
   },
 
-  "postCreateCommand": "bash .devcontainer/post-create.sh",
-
-  // Docker creates the volume mount point root-owned; hand it to vscode so Claude Code can save history.
-  // Put `gh auth setup-git` here too if needed, never in postCreateCommand: it creates
-  // ~/.gitconfig, which stops VS Code from copying the host's (and with it user.name/user.email).
-  "postStartCommand": "sudo chown -R vscode:vscode /home/vscode/.claude",
+  // devcontainer-helper.sh does the shared setup, then runs .devcontainer/post-create.sh / post-start.sh if present.
+  "postCreateCommand": "bash .devcontainer/devcontainer-helper.sh create",
+  "postStartCommand": "bash .devcontainer/devcontainer-helper.sh start",
 
   "customizations": {
     "vscode": {

@@ -1,5 +1,6 @@
 using System.Globalization;
 using DevHangar.Core.Abstractions;
+using DevHangar.Core.Git;
 
 namespace DevHangar.Core.Infrastructure;
 
@@ -110,12 +111,26 @@ public sealed class GitCliClient(IProcessRunner processRunner, DevHangarOptions 
         using var authFiles = GitAuthFiles.Create(options, auth);
         var environment = GitProcessEnvironment.Build(options, auth, authFiles);
         var request = new ProcessRequest("git", arguments, workingDirectory, environment);
+        var watcher = new GitAuthFailureWatcher(log);
 
-        var result = await processRunner.RunAsync(request, log, cancellationToken);
+        var result = await processRunner.RunAsync(request, watcher, cancellationToken);
 
         if (result.ExitCode != 0)
         {
-            throw new DevHangarException($"{description} failed (exit code {result.ExitCode}).");
+            throw new DevHangarException(DescribeFailure(description, result.ExitCode, watcher.Failure, auth));
         }
+    }
+
+    private static string DescribeFailure(string description, int exitCode, GitAuthFailureKind failure, GitAuth? auth)
+    {
+        var message = $"{description} failed (exit code {exitCode}).";
+        var hint = GitAuthFailure.Hint(failure, auth);
+
+        if (hint is null)
+        {
+            return message;
+        }
+
+        return $"{message} {hint}";
     }
 }

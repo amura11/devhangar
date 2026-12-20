@@ -15,7 +15,7 @@ public sealed class WorkspaceConfigService(
         var workspace = await workspaces.RequireAsync(idOrSlug, cancellationToken);
 
         var detached = await configStore.ReadAsync(ConfigPaths.ForWorkspace(workspace.Slug), cancellationToken);
-        var repoDirectory = fileSystem.GetRepoDirectory(workspace.Slug);
+        var repoDirectory = fileSystem.GetRepoDirectory(workspace);
         var repoContent = devcontainer.ReadRepoConfig(repoDirectory);
 
         return new WorkspaceConfigView(
@@ -91,7 +91,7 @@ public sealed class WorkspaceConfigService(
 
     private void SwitchToRepo(Workspace workspace)
     {
-        var repoDirectory = fileSystem.GetRepoDirectory(workspace.Slug);
+        var repoDirectory = fileSystem.GetRepoDirectory(workspace);
 
         if (!devcontainer.HasRepoConfig(repoDirectory))
         {
@@ -116,7 +116,7 @@ public sealed class WorkspaceConfigService(
         }
         else if (command.CopyFromRepo)
         {
-            var repoContent = devcontainer.ReadRepoConfig(fileSystem.GetRepoDirectory(workspace.Slug));
+            var repoContent = devcontainer.ReadRepoConfig(fileSystem.GetRepoDirectory(workspace));
 
             await ConfigValidator.EnsureValidAsync(devcontainer, repoContent, cancellationToken);
             await configStore.SaveAsync(directory, repoContent!, $"{prefix}: fork repo devcontainer.json", cancellationToken);

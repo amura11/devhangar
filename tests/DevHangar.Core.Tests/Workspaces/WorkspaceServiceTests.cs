@@ -140,6 +140,84 @@ public class WorkspaceServiceTests
     }
 
     [Fact]
+    public async Task Create_WithoutRepoFolder_NamesFolderAfterRepo()
+    {
+        var command = new CreateWorkspaceCommand("git@github.com:amura11/demo.git", null, null);
+
+        var created = await _service.CreateAsync(command, CancellationToken.None);
+
+        Assert.Equal("demo", created.Workspace.RepoFolder);
+    }
+
+    [Fact]
+    public async Task Create_WithRepoFolder_UsesIt()
+    {
+        var command = new CreateWorkspaceCommand("git@github.com:amura11/demo.git", null, null, RepoFolder: "demo-feature");
+
+        var created = await _service.CreateAsync(command, CancellationToken.None);
+
+        Assert.Equal("demo-feature", created.Workspace.RepoFolder);
+    }
+
+    [Fact]
+    public async Task Create_WithReservedRepoFolder_ThrowsInvalidAndSavesNothing()
+    {
+        var command = new CreateWorkspaceCommand("git@github.com:amura11/demo.git", null, null, RepoFolder: "ops");
+
+        var exception = await Assert.ThrowsAsync<DevHangarException>(() => _service.CreateAsync(command, CancellationToken.None));
+
+        Assert.Equal(DevHangarErrorKind.Invalid, exception.Kind);
+        Assert.Empty(_scheduler.Enqueued);
+    }
+
+    [Fact]
+    public async Task Duplicate_WithoutRepoFolder_KeepsSourceFolder()
+    {
+        var command = new CreateWorkspaceCommand("git@github.com:amura11/demo.git", null, null, RepoFolder: "custom");
+        var source = await _service.CreateAsync(command, CancellationToken.None);
+
+        var copy = await _service.DuplicateAsync(source.Workspace.Slug, null, null, CancellationToken.None);
+
+        Assert.Equal("custom", copy.Workspace.RepoFolder);
+    }
+
+    [Fact]
+    public async Task Duplicate_WithRepoFolder_UsesIt()
+    {
+        var source = await _service.CreateAsync(new CreateWorkspaceCommand("git@github.com:amura11/demo.git", null, null), CancellationToken.None);
+
+        var copy = await _service.DuplicateAsync(source.Workspace.Slug, null, "demo-2", CancellationToken.None);
+
+        Assert.Equal("demo-2", copy.Workspace.RepoFolder);
+    }
+
+    [Fact]
+    public async Task QueueRenameRepoFolder_WithValidName_QueuesOperationWithTheNewName()
+    {
+        var created = await _service.CreateAsync(new CreateWorkspaceCommand("git@github.com:amura11/demo.git", null, null), CancellationToken.None);
+
+        var operation = await _service.QueueRenameRepoFolderAsync(created.Workspace.Slug, "demo-feature", CancellationToken.None);
+
+        Assert.Equal(OperationKind.RenameRepoFolder, operation.Kind);
+        Assert.Equal("demo-feature", operation.NewRepoFolder);
+        Assert.Equal("demo", created.Workspace.RepoFolder);
+        Assert.Contains(operation.Id, _scheduler.Enqueued);
+    }
+
+    [Theory]
+    [InlineData("demo")]
+    [InlineData("ops")]
+    [InlineData("../escape")]
+    public async Task QueueRenameRepoFolder_WithSameOrUnsafeName_ThrowsInvalid(string requested)
+    {
+        var created = await _service.CreateAsync(new CreateWorkspaceCommand("git@github.com:amura11/demo.git", null, null), CancellationToken.None);
+
+        var exception = await Assert.ThrowsAsync<DevHangarException>(() => _service.QueueRenameRepoFolderAsync(created.Workspace.Slug, requested, CancellationToken.None));
+
+        Assert.Equal(DevHangarErrorKind.Invalid, exception.Kind);
+    }
+
+    [Fact]
     public async Task Get_WhenWorkspaceDoesNotExist_ThrowsNotFound()
     {
         var exception = await Assert.ThrowsAsync<DevHangarException>(() => _service.GetAsync("missing", CancellationToken.None));

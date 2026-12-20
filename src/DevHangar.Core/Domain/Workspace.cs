@@ -11,6 +11,10 @@ public class Workspace
     public string DisplayName { get; set; } = "";
     public string RepoUrl { get; set; } = "";
     public string? Branch { get; set; }
+
+    /// <summary>The folder under the workspace directory that holds the clone (design §5.3).</summary>
+    public string RepoFolder { get; set; } = "";
+
     /// <summary>The stored credential used for HTTPS clones and pulls. Null means the SSH agent or no auth.</summary>
     public Guid? CredentialId { get; set; }
 

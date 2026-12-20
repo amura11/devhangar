@@ -122,10 +122,16 @@ export const api = {
 	updateWorkspaceOptions: (slug: string, body: UpdateWorkspaceOptionsRequest) =>
 		request<Workspace>(`/api/workspaces/${slug}`, { method: 'PATCH', body: JSON.stringify(body) }),
 
-	duplicateWorkspace: (slug: string, name: string | null) =>
+	duplicateWorkspace: (slug: string, name: string | null, repoFolder: string | null) =>
 		request<{ workspace: Workspace; operationId: string }>(`/api/workspaces/${slug}/duplicate`, {
 			method: 'POST',
-			body: JSON.stringify({ name })
+			body: JSON.stringify({ name, repoFolder })
+		}),
+
+	renameRepoFolder: (slug: string, repoFolder: string) =>
+		request<{ operationId: string }>(`/api/workspaces/${slug}/repo-folder`, {
+			method: 'POST',
+			body: JSON.stringify({ repoFolder })
 		}),
 
 	getPorts: (slug: string) => request<PortView[]>(`/api/workspaces/${slug}/ports`),

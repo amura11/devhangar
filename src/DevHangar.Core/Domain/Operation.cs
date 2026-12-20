@@ -1,6 +1,6 @@
 namespace DevHangar.Core.Domain;
 
-public enum OperationKind { Create, Start, Stop, Rebuild, Pull, Delete }
+public enum OperationKind { Create, Start, Stop, Rebuild, Pull, Delete, RenameRepoFolder }
 
 public enum OperationState { Queued, Running, Succeeded, Failed, Cancelled }
 
@@ -24,4 +24,7 @@ public class Operation
 
     /// <summary>Rebuild without the Docker build cache.</summary>
     public bool NoCache { get; set; }
+
+    /// <summary>The folder a RenameRepoFolder operation moves the clone to.</summary>
+    public string? NewRepoFolder { get; set; }
 }

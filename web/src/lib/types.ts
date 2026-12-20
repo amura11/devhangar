@@ -18,6 +18,7 @@ export interface Workspace {
 	displayName: string;
 	repoUrl: string;
 	branch: string | null;
+	repoFolder: string;
 	status: WorkspaceStatus;
 	credentialId: string | null;
 	configSource: ConfigSource;
@@ -110,6 +111,7 @@ export interface CreateWorkspaceRequest {
 	name?: string;
 	templateId?: string;
 	credentialId?: string;
+	repoFolder?: string;
 }
 
 export type WorkspaceAction = 'start' | 'stop' | 'restart' | 'rebuild' | 'rebuild-no-cache' | 'pull';

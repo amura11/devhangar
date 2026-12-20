@@ -10,6 +10,7 @@
 	let repoUrl = $state('');
 	let branch = $state('');
 	let name = $state('');
+	let repoFolder = $state('');
 	let templateId = $state('');
 	let templates = $state<Template[]>([]);
 	let credentialId = $state('');
@@ -73,7 +74,8 @@
 			branch: branch || undefined,
 			name: name || undefined,
 			templateId: templateId || undefined,
-			credentialId: credentialId || undefined
+			credentialId: credentialId || undefined,
+			repoFolder: repoFolder || undefined
 		});
 
 		open = false;
@@ -101,6 +103,14 @@
 	<label class="label">
 		<span class="label-text">Name (optional)</span>
 		<input class="input" bind:value={name} placeholder="owner-repo" />
+	</label>
+
+	<label class="label">
+		<span class="label-text">Repo folder name (optional)</span>
+		<input class="input" bind:value={repoFolder} placeholder="repo name from the URL" />
+		<span class="text-xs opacity-70">
+			The folder the repo is cloned into, which is also its path in the container (/workspaces/&lt;folder&gt;).
+		</span>
 	</label>
 
 	<label class="label">

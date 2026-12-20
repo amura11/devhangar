@@ -3,6 +3,7 @@
 	import Copy from '@lucide/svelte/icons/copy';
 	import Download from '@lucide/svelte/icons/download';
 	import Eraser from '@lucide/svelte/icons/eraser';
+	import FolderPen from '@lucide/svelte/icons/folder-pen';
 	import Hammer from '@lucide/svelte/icons/hammer';
 	import Play from '@lucide/svelte/icons/play';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
@@ -43,6 +44,9 @@
 	let memoryLimit = $state<number | null>(null);
 	let duplicating = $state(false);
 	let duplicateName = $state('');
+	let duplicateRepoFolder = $state('');
+	let renamingFolder = $state(false);
+	let newRepoFolder = $state('');
 	let watchedId: string | null = null;
 
 	const hasDrift = $derived(workspace?.configSource === 'Detached' && workspace.repoHasConfig);
@@ -153,6 +157,7 @@
 
 	function openDuplicate() {
 		duplicateName = `${workspace?.displayName} copy`;
+		duplicateRepoFolder = workspace?.repoFolder ?? '';
 		duplicating = true;
 	}
 
@@ -160,7 +165,7 @@
 		event.preventDefault();
 
 		try {
-			const created = await api.duplicateWorkspace(slug, duplicateName);
+			const created = await api.duplicateWorkspace(slug, duplicateName, duplicateRepoFolder || null);
 			duplicating = false;
 			await goto(`/workspaces/${created.workspace.slug}?operation=${created.operationId}`);
 		} catch (e) {
@@ -172,6 +177,26 @@
 	async function startFromConfigTab() {
 		tab = 'overview';
 		await runAction('start');
+	}
+
+	function openRenameFolder() {
+		newRepoFolder = workspace?.repoFolder ?? '';
+		renamingFolder = true;
+	}
+
+	async function renameFolder(event: SubmitEvent) {
+		event.preventDefault();
+		error = null;
+
+		try {
+			const started = await api.renameRepoFolder(slug, newRepoFolder);
+			renamingFolder = false;
+			await refresh();
+			await showOperationLog(started.operationId);
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Could not rename the folder';
+			renamingFolder = false;
+		}
 	}
 
 	async function deleteWorkspace() {
@@ -239,7 +264,31 @@
 				<span class="label-text">Name for the copy</span>
 				<input class="input" bind:value={duplicateName} required />
 			</label>
+			<label class="label">
+				<span class="label-text">Repo folder name</span>
+				<input class="input" bind:value={duplicateRepoFolder} required />
+			</label>
 			<button class="btn preset-filled-primary-500" type="submit"><Copy class="size-4" />Duplicate</button>
+		</form>
+	</Modal>
+
+	<Modal bind:open={renamingFolder} title="Rename repo folder">
+		<form class="space-y-4" onsubmit={renameFolder}>
+			<label class="label">
+				<span class="label-text">Repo folder name</span>
+				<input class="input" bind:value={newRepoFolder} required />
+			</label>
+			<div class="card preset-tonal-warning space-y-2 p-4 text-sm">
+				<p>
+					Renaming removes the container and creates it again from the new folder, starting it if it was running.
+					Anything in the container outside the repo folder and its volumes is lost.
+				</p>
+				<p>
+					The path inside the container changes to /workspaces/{newRepoFolder || '…'}, so tools that keep history by
+					folder path (such as Claude Code) may lose their history for this workspace.
+				</p>
+			</div>
+			<button class="btn preset-filled-warning-500" type="submit"><FolderPen class="size-4" />Rename and recreate</button>
 		</form>
 	</Modal>
 
@@ -248,6 +297,7 @@
 			<div>
 				<h1 class="h3">{workspace.displayName}</h1>
 				<p class="text-sm break-all opacity-70">{workspace.repoUrl}{workspace.branch ? ` @ ${workspace.branch}` : ''}</p>
+				<p class="text-xs opacity-60">Folder: {workspace.repoFolder}</p>
 			</div>
 
 			<div class="flex flex-wrap items-center gap-3">
@@ -271,6 +321,7 @@
 				<IconButton icon={Eraser} label="Rebuild (no cache)" disabled={isBusy} onclick={() => runAction('rebuild-no-cache')} />
 				<IconButton icon={Download} label="Pull" disabled={isBusy} onclick={() => runAction('pull')} />
 				<IconButton icon={Copy} label="Duplicate" disabled={isBusy} onclick={openDuplicate} />
+				<IconButton icon={FolderPen} label="Rename folder" disabled={isBusy} onclick={openRenameFolder} />
 				<IconButton icon={Trash} label="Delete" variant="preset-tonal-error" disabled={isBusy} onclick={deleteWorkspace} />
 			</div>
 		</div>

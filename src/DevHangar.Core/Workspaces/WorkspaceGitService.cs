@@ -13,12 +13,12 @@ public sealed class WorkspaceGitService(
     {
         var workspace = await workspaces.RequireAsync(idOrSlug, cancellationToken);
 
-        if (!fileSystem.IsCloned(workspace.Slug))
+        if (!fileSystem.IsCloned(workspace))
         {
             throw DevHangarException.Conflict("The repository has not been cloned yet.");
         }
 
-        var repoDirectory = fileSystem.GetRepoDirectory(workspace.Slug);
+        var repoDirectory = fileSystem.GetRepoDirectory(workspace);
 
         if (fetchFirst)
         {

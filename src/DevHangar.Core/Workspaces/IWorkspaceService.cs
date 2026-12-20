@@ -23,7 +23,12 @@ public interface IWorkspaceService
     /// Creates a new workspace from an existing one: same repo, branch, credential, options and Detached Config,
     /// with a fresh clone (design §M4).
     /// </summary>
-    Task<CreatedWorkspace> DuplicateAsync(string idOrSlug, string? newName, CancellationToken cancellationToken);
+    /// <summary>
+    /// Queues moving the clone to another folder. The container is removed and, if it was running, brought up again.
+    /// </summary>
+    Task<Operation> QueueRenameRepoFolderAsync(string idOrSlug, string newRepoFolder, CancellationToken cancellationToken);
+
+    Task<CreatedWorkspace> DuplicateAsync(string idOrSlug, string? newName, string? repoFolder, CancellationToken cancellationToken);
 
     Task<ConnectInfo> GetConnectInfoAsync(string idOrSlug, CancellationToken cancellationToken);
 }

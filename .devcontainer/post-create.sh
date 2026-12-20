@@ -26,8 +26,4 @@ else
   npm install
 fi
 
-if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
-  echo "CLAUDE_CODE_OAUTH_TOKEN not set on the host; run 'claude' to log in manually."
-fi
-
 echo "==> Done. Run 'dotnet run --project src/DevHangar.Api' and 'npm run dev --prefix web'."

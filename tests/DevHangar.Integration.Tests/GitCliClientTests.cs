@@ -51,6 +51,38 @@ public sealed class GitCliClientTests : IDisposable
     }
 
     [Fact]
+    public async Task GetStatus_ReportsTheLastCommitAndChangedFileCount()
+    {
+        var source = await CreateSourceRepositoryAsync();
+        var destination = Path.Combine(_root, "clone");
+        var client = new GitCliClient(new ProcessRunner(), new DevHangarOptions { DataDir = _root });
+        await client.CloneAsync(source, null, destination, null, new CollectingLogSink(), CancellationToken.None);
+        await File.WriteAllTextAsync(Path.Combine(destination, "README.md"), "changed");
+        await File.WriteAllTextAsync(Path.Combine(destination, "local.txt"), "untracked");
+
+        var status = await client.GetStatusAsync(destination, CancellationToken.None);
+
+        Assert.Equal(2, status.ChangedFileCount);
+        Assert.NotNull(status.LastCommit);
+        Assert.Equal("initial", status.LastCommit.Subject);
+        Assert.Equal(40, status.LastCommit.Sha.Length);
+    }
+
+    [Fact]
+    public async Task GetStatus_OnARepositoryWithNoCommits_HasNoLastCommit()
+    {
+        var repository = Path.Combine(_root, "empty");
+        Directory.CreateDirectory(repository);
+        await RunGitAsync(repository, "init", "-q", "-b", "main");
+        var client = new GitCliClient(new ProcessRunner(), new DevHangarOptions { DataDir = _root });
+
+        var status = await client.GetStatusAsync(repository, CancellationToken.None);
+
+        Assert.Equal("main", status.Branch);
+        Assert.Null(status.LastCommit);
+    }
+
+    [Fact]
     public async Task PullFastForward_BringsInUpstreamCommits()
     {
         var source = await CreateSourceRepositoryAsync();

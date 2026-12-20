@@ -1,3 +1,4 @@
+using DevHangar.Core.Abstractions;
 using DevHangar.Core.Infrastructure;
 using DevHangar.Core.Tests.Fakes;
 
@@ -55,11 +56,28 @@ public sealed class GitCliClientFailureTests : IDisposable
         Assert.Equal("Cloning into 'clone'...", log.ToString());
     }
 
+    [Fact]
+    public async Task GetStatus_RunsEveryGitCommandWithoutOptionalLocks()
+    {
+        var runner = new FakeProcessRunner { Output = "# branch.head main\n" };
+        var client = new GitCliClient(runner, new DevHangarOptions { DataDir = _root });
+
+        await client.GetStatusAsync(_root, CancellationToken.None);
+
+        Assert.NotEmpty(runner.Requests);
+        Assert.All(runner.Requests, StartsWithNoOptionalLocks);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root))
         {
             Directory.Delete(_root, recursive: true);
         }
+    }
+
+    private static void StartsWithNoOptionalLocks(ProcessRequest request)
+    {
+        Assert.Equal("--no-optional-locks", request.Arguments[0]);
     }
 }

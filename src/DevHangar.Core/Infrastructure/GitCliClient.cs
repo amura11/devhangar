@@ -6,6 +6,10 @@ namespace DevHangar.Core.Infrastructure;
 
 public sealed class GitCliClient(IProcessRunner processRunner, DevHangarOptions options) : IGitClient
 {
+    private const char FieldSeparator = '\u001f';
+
+    private const string LastCommitFormat = "--format=%H%x1f%s%x1f%cI";
+
     public async Task CloneAsync(
         string repoUrl,
         string? branch,
@@ -29,9 +33,14 @@ public sealed class GitCliClient(IProcessRunner processRunner, DevHangarOptions 
         await RunGitAsync(["pull", "--ff-only", "--progress"], repoDirectory, auth, log, "git pull", cancellationToken);
     }
 
+    /// <summary>
+    /// Runs with --no-optional-locks: a plain git status takes .git/index.lock to refresh the index, and when
+    /// it is killed (a cancelled request) or the folder moves under it, that lock is left behind and blocks
+    /// every git command the user runs in the workspace.
+    /// </summary>
     public async Task<GitStatus> GetStatusAsync(string repoDirectory, CancellationToken cancellationToken)
     {
-        var request = new ProcessRequest("git", ["status", "--porcelain=v2", "--branch"], repoDirectory);
+        var request = new ProcessRequest("git", ["--no-optional-locks", "status", "--porcelain=v2", "--branch"], repoDirectory);
         var result = await processRunner.RunAsync(request, new StringLogSink(), cancellationToken);
 
         if (result.ExitCode != 0)
@@ -39,13 +48,16 @@ public sealed class GitCliClient(IProcessRunner processRunner, DevHangarOptions 
             throw new DevHangarException("Could not read the git status of this workspace.");
         }
 
-        return ParseStatus(result.Stdout);
+        var status = ParseStatus(result.Stdout);
+        var lastCommit = await GetLastCommitAsync(repoDirectory, cancellationToken);
+
+        return status with { LastCommit = lastCommit };
     }
 
     public static GitStatus ParseStatus(string porcelainV2Output)
     {
         string? branch = null;
-        var isDirty = false;
+        var changedFileCount = 0;
         var hasUpstream = false;
         var ahead = 0;
         var behind = 0;
@@ -67,11 +79,42 @@ public sealed class GitCliClient(IProcessRunner processRunner, DevHangarOptions 
             }
             else if (!line.StartsWith('#'))
             {
-                isDirty = true;
+                changedFileCount++;
             }
         }
 
-        return new GitStatus(branch, isDirty, ahead, behind, hasUpstream);
+        return new GitStatus(branch, changedFileCount, ahead, behind, hasUpstream, LastCommit: null);
+    }
+
+    /// <summary>
+    /// Reads the output of <see cref="LastCommitFormat"/>. Returns null when there is no commit to describe.
+    /// </summary>
+    public static GitCommit? ParseLastCommit(string logOutput)
+    {
+        var fields = logOutput.TrimEnd('\n').Split(FieldSeparator);
+
+        if (fields.Length != 3)
+        {
+            return null;
+        }
+
+        var committedAt = DateTimeOffset.Parse(fields[2], CultureInfo.InvariantCulture);
+
+        return new GitCommit(fields[0], fields[1], committedAt);
+    }
+
+    private async Task<GitCommit?> GetLastCommitAsync(string repoDirectory, CancellationToken cancellationToken)
+    {
+        var request = new ProcessRequest("git", ["--no-optional-locks", "log", "-1", LastCommitFormat], repoDirectory);
+        var result = await processRunner.RunAsync(request, new StringLogSink(), cancellationToken);
+
+        // git log fails on a branch with no commits yet, which is not an error for the status.
+        if (result.ExitCode != 0)
+        {
+            return null;
+        }
+
+        return ParseLastCommit(result.Stdout);
     }
 
     private static (int Ahead, int Behind) ParseAheadBehind(string text)

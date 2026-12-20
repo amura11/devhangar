@@ -6,7 +6,6 @@
 	import FolderPen from '@lucide/svelte/icons/folder-pen';
 	import Hammer from '@lucide/svelte/icons/hammer';
 	import Play from '@lucide/svelte/icons/play';
-	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 	import Square from '@lucide/svelte/icons/square';
 	import Trash from '@lucide/svelte/icons/trash';
@@ -16,7 +15,7 @@
 	import { api } from '$lib/api';
 	import { connectEvents, type EventConnection } from '$lib/events';
 	import ConfigTab from '$lib/components/ConfigTab.svelte';
-	import GitIndicator from '$lib/components/GitIndicator.svelte';
+	import GitStatusLine from '$lib/components/GitStatusLine.svelte';
 	import ConnectActions from '$lib/components/ConnectActions.svelte';
 	import LogViewer from '$lib/components/LogViewer.svelte';
 	import Modal from '$lib/components/Modal.svelte';
@@ -296,17 +295,14 @@
 		<div class="min-w-0 space-y-2">
 			<div>
 				<h1 class="h3">{workspace.displayName}</h1>
-				<p class="text-sm break-all opacity-70">{workspace.repoUrl}{workspace.branch ? ` @ ${workspace.branch}` : ''}</p>
-				<p class="text-xs opacity-60">Folder: {workspace.repoFolder}</p>
+				<p class="text-sm break-all opacity-70">{workspace.repoUrl}</p>
 			</div>
+
+			<GitStatusLine status={gitStatus} onRefresh={() => loadGitStatus(true)} />
 
 			<div class="flex flex-wrap items-center gap-3">
 				<StatusBadge status={workspace.status} />
 				<StatsPanel {cpu} {memory} limit={memoryLimit} />
-				<span class="inline-flex items-center gap-1">
-					<GitIndicator status={gitStatus} />
-					<IconButton icon={RefreshCw} label="Check remote" small onclick={() => loadGitStatus(true)} />
-				</span>
 			</div>
 		</div>
 
